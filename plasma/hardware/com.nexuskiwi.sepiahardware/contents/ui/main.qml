@@ -202,6 +202,11 @@ PlasmoidItem {
                 visible: root.wallpaper !== null
                 z: -1
                 readonly property int m: 40
+                // The Sepia Summit wallpaper keeps one blurred, quarter-size copy of the screen for every card
+                // (sepiaGlass): copy this card's piece of it, live. Any other wallpaper: blur it here, 10 times
+                // a second (re-blurring every frame at full size cost ~10% of a CPU core per card).
+                readonly property Item shared: root.wallpaper && root.wallpaper.sepiaGlass ? root.wallpaper.sepiaGlass : null
+                readonly property real k: shared ? root.wallpaper.sepiaGlassScale : 1
                 x: -m; y: -m; width: parent.width + 2 * m; height: parent.height + 2 * m
                 property point at: Qt.point(0, 0)
                 function place() { if (root.wallpaper) at = glass.mapToItem(root.wallpaper, 0, 0) }
@@ -209,16 +214,16 @@ PlasmoidItem {
                 onWidthChanged: place()
                 onHeightChanged: place()
                 Timer { interval: 5000; running: glass.visible; repeat: true; onTriggered: glass.place() }
-                // The blur only needs to follow drifting clouds: refresh it 10 times a second rather
-                // than every frame (re-blurring at full frame rate was most of this widget's CPU cost)
-                Timer { interval: 100; running: glass.visible; repeat: true; onTriggered: glassSrc.scheduleUpdate() }
+                Timer { interval: 100; running: glass.visible && !glass.shared; repeat: true; onTriggered: glassSrc.scheduleUpdate() }
                 ShaderEffectSource {
                     id: glassSrc
                     anchors.fill: parent
-                    live: false
-                    sourceItem: root.wallpaper
-                    sourceRect: Qt.rect(glass.at.x, glass.at.y, glass.width, glass.height)
                     visible: false
+                    live: glass.shared !== null
+                    smooth: true
+                    sourceItem: glass.shared || root.wallpaper
+                    sourceRect: Qt.rect(glass.at.x * glass.k, glass.at.y * glass.k, glass.width * glass.k, glass.height * glass.k)
+                    textureSize: glass.shared ? Qt.size(Math.ceil(glass.width * glass.k), Math.ceil(glass.height * glass.k)) : Qt.size(0, 0)
                 }
                 Item {
                     id: glassMask
@@ -230,8 +235,8 @@ PlasmoidItem {
                     anchors.fill: parent
                     source: glassSrc
                     autoPaddingEnabled: false
-                    blurEnabled: true; blur: 1; blurMax: 40; blurMultiplier: 0.6
-                    brightness: 0.05
+                    blurEnabled: !glass.shared; blur: 1; blurMax: 40; blurMultiplier: 0.6
+                    brightness: glass.shared ? 0 : 0.05   // the shared copy is already brightened
                     maskEnabled: true; maskSource: glassMask; maskThresholdMin: 0.5; maskSpreadAtMin: 0
                 }
             }

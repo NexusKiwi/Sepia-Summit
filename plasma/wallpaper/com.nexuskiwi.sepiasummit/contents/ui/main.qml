@@ -952,6 +952,33 @@ WallpaperItem {
         }
     }
 
+    // ---- shared frosted glass for desktop cards --------------------------------------
+    // One blurred copy of the whole scene at a quarter of the screen's resolution, updated every frame.
+    // Desktop widgets (the hardware panel, and any card that knows about it) copy their piece of it
+    // instead of each blurring the wallpaper at full size: one small blur instead of one big blur per
+    // card. Nothing here is drawn on the wallpaper itself, and it costs nothing until a card samples it.
+    // Widgets use: sepiaGlass (the blurred item, sepiaGlassScale times the wallpaper's size).
+    readonly property Item sepiaGlass: span ? null : glassBlur
+    readonly property real sepiaGlassScale: 0.25
+    ShaderEffectSource {
+        id: glassScene
+        width: Math.ceil(root.width * root.sepiaGlassScale)
+        height: Math.ceil(root.height * root.sepiaGlassScale)
+        sourceItem: scene
+        textureSize: Qt.size(width, height)
+        visible: false
+    }
+    MultiEffect {
+        id: glassBlur
+        width: glassScene.width; height: glassScene.height
+        visible: false
+        source: glassScene
+        autoPaddingEnabled: false
+        // radius in quarter-size pixels: 10 here is 40 on screen, as the cards used before
+        blurEnabled: true; blur: 1; blurMax: 10; blurMultiplier: 0.6
+        brightness: 0.05
+    }
+
     // ~30 fps poll of the local CAVA server. If it isn't running the bars
     // simply stay down and this looks like the normal wallpaper.
     Timer {

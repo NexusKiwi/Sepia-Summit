@@ -44,11 +44,15 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
    and `meteors` (current shower: rate seen from here, radiant alt/az). The QML interpolates samples.
 7. **Glass** — the dock and popups are frosted by KWin (the style's `translucent/` SVGs from
    `tools/make_plasma_style.py`: panel 0.42, dialogs 0.41 to match the desktop cards' 105/255, 1.5 px cream
-   edge, KWin blur strength 11, noise 3). Desktop applets (the hardware panel) do their own glass:
-   `Plasmoid.containment.wallpaperGraphicsObject` + ShaderEffectSource + MultiEffect blur (blurMax 40). The
-   source is `live: false` with a 100 ms Timer calling `scheduleUpdate()`: re-blurring every frame cost
-   ~11% of a core per card, 10 fps looks identical because clouds drift slowly. (The wallpaper's old
-   glass-behind-conky layer and its `Glass` setting were removed with conky.)
+   edge, KWin blur strength 11, noise 3). Desktop cards (the hardware panel) get live glass from the wallpaper: it
+   exposes `sepiaGlass`, one MultiEffect blur (blurMax 10, brightness 0.05) of a quarter-resolution
+   ShaderEffectSource of `scene`, and `sepiaGlassScale` (0.25). Both are `visible: false`, so they cost nothing
+   until a card's ShaderEffectSource samples them; each card copies its `sourceRect` (scaled by 0.25), upscales
+   it and masks the rounded corners (mask-only MultiEffect). One small blur per screen instead of a full-size
+   blur per card: live every frame and cheaper than the old per-card blur at 10 fps (whole plasmashell
+   ~41% of a core vs ~45%). On any other wallpaper the cards fall back to blurring
+   `Plasmoid.containment.wallpaperGraphicsObject` themselves (blurMax 40) at 10 fps via `scheduleUpdate()`.
+   The wallpaper's old glass-behind-conky layer and its `Glass` setting were removed with conky.
 8. **Dock + icons** — vertical floating dock on the left edge (apply-dock.js, `@LAUNCHERS@` from
    install.sh: default browser, Dolphin, Konsole, Steam, Discord, Claude), then the tray (arrow only,
    `scaleIconsToFit=false` so it stays small), the volume and network applets, and one
