@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "NexusKiwi" }],
+        "Category": "System Information",
+        "Description": "Sepia Summit hardware panel: clock, weather, CPU, GPU, memory, storage, network and top processes",
+        "Icon": "computer",
+        "Id": "com.nexuskiwi.sepiahardware",
+        "License": "MIT",
+        "Name": "Sepia Hardware",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

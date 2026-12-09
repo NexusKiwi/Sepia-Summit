@@ -315,7 +315,7 @@ WallpaperItem {
         }
     }
 
-    // Everything below the glass, in one item so the glass can sample it
+    // Everything below the weather overlays, in one item
     Item {
         id: scene
         anchors.fill: parent
@@ -948,62 +948,6 @@ WallpaperItem {
                 repeat: true
                 interval: 9000
                 onTriggered: { interval = 15000 + Math.random() * 30000; flashAnim.restart() }
-            }
-        }
-    }
-
-    // ---- frosted glass behind the conky panel ------------------------------------------
-    // conky is its own window on the desktop layer, which KWin won't blur, so the wallpaper draws a
-    // blurred copy of the scene where the panel sits. conky/scripts/panel.lua writes the panel's size
-    // and monitor to glass.qml (a QtObject, loaded like weather.qml). Not on the lock screen (Span).
-    property var glassPanels: []
-    readonly property string glassFile: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/sepia-summit/glass.qml"
-    // conky's monitor number counts from the left (install.sh: HEAD=1 = the second screen), so number
-    // the screens by position; Qt's own screen order doesn't follow it
-    readonly property int screenIndex: {
-        const s = Array.from(Qt.application.screens).sort((a, b) => a.virtualX - b.virtualX)
-        for (let i = 0; i < s.length; i++) if (s[i].name === Screen.name) return i
-        return 0
-    }
-    Loader {
-        id: glassLoader
-        onLoaded: root.glassPanels = item && item.panels ? item.panels : []
-    }
-    Timer {
-        interval: 15000; repeat: true; triggeredOnStart: true
-        running: !root.span && root.configuration.Glass !== false
-        onTriggered: glassLoader.source = root.glassFile + "?t=" + Date.now()
-    }
-    Repeater {
-        model: root.span || root.configuration.Glass === false ? []
-               : root.glassPanels.filter(p => p.head === root.screenIndex)
-        delegate: Item {
-            id: pane
-            required property var modelData
-            readonly property int m: 40                       // blur margin, so the edges aren't smeared
-            x: (modelData.anchor === "top_right" ? root.width - modelData.gap_x - modelData.w : modelData.gap_x) - m
-            y: modelData.gap_y - m
-            width: modelData.w + 2 * m; height: modelData.h + 2 * m
-            ShaderEffectSource {
-                id: paneSrc
-                anchors.fill: parent
-                sourceItem: scene
-                sourceRect: Qt.rect(pane.x, pane.y, pane.width, pane.height)
-                visible: false
-            }
-            Item {
-                id: paneMask
-                anchors.fill: parent
-                visible: false; layer.enabled: true
-                Rectangle { anchors.fill: parent; anchors.margins: pane.m; radius: pane.modelData.r }
-            }
-            MultiEffect {
-                anchors.fill: parent
-                source: paneSrc
-                autoPaddingEnabled: false
-                blurEnabled: true; blur: 1; blurMax: 48; blurMultiplier: 0.6
-                brightness: 0.05
-                maskEnabled: true; maskSource: paneMask; maskThresholdMin: 0.5; maskSpreadAtMin: 0.1
             }
         }
     }

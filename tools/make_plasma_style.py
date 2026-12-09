@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Artwork for the Sepia Summit Plasma style (plasma/theme/sepia-summit), matching the conky panel:
+"""Artwork for the Sepia Summit Plasma style (plasma/theme/sepia-summit), matching the hardware panel:
 dark sepia glass with 16 px corners and a faint cream edge.
 
   translucent/widgets/panel-background.svg   the dock, over KWin blur
@@ -77,7 +77,7 @@ STRETCH = '<rect id="hint-stretch-borders" x="190" y="100" width="4" height="4" 
 
 
 def glass(tint, edge, margin, R=16):
-    # 1.5 px cream edge like the conky panel. Stretched, not tiled: tiling a translucent edge leaves a hairline at every tile boundary
+    # 1.5 px cream edge like the hardware panel. Stretched, not tiled: tiling a translucent edge leaves a hairline at every tile boundary
     return doc(frame("", 0, 0, R, DARK, tint, edge, sw=1.5) + "\n" + frame("mask", 100, 0, R, DARK, 1, mask=True)
                + "\n" + hints("", 0, 100, margin) + "\n" + STRETCH)
 

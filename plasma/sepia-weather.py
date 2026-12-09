@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""sepia-weather — weather for the Sepia Summit conky panel and live wallpaper.
+"""sepia-weather — weather for the Sepia Summit hardware panel and live wallpaper.
 
   sepia-weather setup PLACE          look up a town and save it (e.g. "Lisbon")
   sepia-weather setup LAT LON NAME   save coordinates directly
   sepia-weather fetch                download current weather into the cache
-  sepia-weather conky now|details    one line of text for the conky panel
   sepia-weather preview SKY [TIME] [SEASON] [wind=KMH] [temp=C] [snow=CM] [eclipse=solar|lunar] [meteors=N]
                                      pretend it's SKY (clear partly cloudy overcast fog drizzle
                                      rain showers snow storm) at TIME (day dusk night) in SEASON
@@ -242,7 +241,6 @@ from pathlib import Path
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sepia-summit/weather.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "sepia-summit/weather.json"
-STALE = 3600            # seconds before conky shows the data as unavailable
 UA = {"User-Agent": "sepia-summit-weather/1.0"}
 
 # WMO weather code -> (label, sky, intensity 0-1). sky drives the wallpaper.
@@ -430,23 +428,6 @@ def events():
         print("No eclipses visible from", c["name"], "in the next 3 years.")
 
 
-def conky(what):
-    try:
-        w = json.loads(CACHE.read_text())
-    except (OSError, ValueError):
-        print("weather unavailable" if what == "now" else "")
-        return
-    if time.time() - w.get("updated", 0) > STALE:
-        print("weather unavailable" if what == "now" else "")
-        return
-    if what == "now":
-        print(f"{w['label']}, {round(w['temp'])}°  ·  feels {round(w['feels'])}°")
-    elif what == "details":
-        wind = f"{round(w['wind_kmh'])} km/h {COMPASS[round(w['wind_dir'] / 45) % 8]}"
-        print(f"H {round(w['max'])}°  L {round(w['min'])}°  ·  {wind}  ·  rain {w['rain_chance']}%  ·  "
-              f"↑{w['sunrise']} ↓{w['sunset']}")
-
-
 def main(argv):
     cmd, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
     try:
@@ -462,8 +443,6 @@ def main(argv):
             except (OSError, ValueError):
                 pass
             fetch()
-        elif cmd == "conky" and args:
-            conky(args[0])
         elif cmd == "preview":
             preview(args)
         elif cmd == "events":

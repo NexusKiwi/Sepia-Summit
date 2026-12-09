@@ -2,7 +2,7 @@
 
 **A Rainmeter-style sepia desktop for KDE Plasma 6 on Linux.**
 
-A live mountain wallpaper with real weather, a sun and moon in their real positions, seasons, eclipses, and an audio visualiser that rises from behind the ridges. It comes with a conky stats panel, a frosted-glass dock and app drawer, and a matching Plasma theme. One script installs it all.
+A live mountain wallpaper with real weather, a sun and moon in their real positions, seasons, eclipses, and an audio visualiser that rises from behind the ridges. It comes with a hardware stats panel, a frosted-glass dock and app drawer, and a matching Plasma theme. One script installs it all.
 
 [![Sepia Summit on two 1440p monitors: the glass dock on the left, the stats panel on the right, and the visualiser behind the ridges](docs/screenshots/desktop.jpg)](docs/screenshots/desktop.jpg)
 
@@ -26,11 +26,11 @@ A live mountain wallpaper with real weather, a sun and moon in their real positi
 - **Seasons.** The snowline creeps down the peaks in winter. The trees fill out in summer, turn in autumn, go bare and then blossom. Fireflies come out on warm nights, leaves blow past on windy autumn days, and snow streams off the peaks in a gale.
 - **Eclipses and meteor showers.** These are worked out for your town, so the sky darkens at totality and meteors streak away from the shower's radiant.
 - **A visualiser behind the mountains.** Audio bars rise from the valley behind the nearer ridges while anything plays. When nothing is playing it's just the wallpaper.
-- **A conky stats panel** on frosted glass. It shows a clock, the weather, CPU, NVIDIA GPU, RAM, drives, temperatures, network and top processes.
+- **A hardware stats panel** on frosted glass: a Plasma widget showing a clock, the weather, CPU (a bar per thread), GPU, RAM, drives, temperatures, network and top processes. It updates twice a second with smooth bars, finds your hardware by itself, and its section headings open System Monitor.
 - **A glass dock and app drawer.** The dock has cream line icons and tray buttons. The drawer sorts apps into Games, Apps and System, with search and power buttons.
 - **A matching theme**: Plasma style, colours, icons, Konsole profile and lock screen.
 
-It all draws natively, so expect well under 1% CPU.
+It all draws natively. On the author's 8-core Ryzen the whole desktop (live wallpaper, panel and glass) uses about half of one CPU core, around 3% of the CPU.
 
 ## Gallery
 
@@ -45,15 +45,14 @@ These are real captures at full 1440p, made with `sepia-weather preview` (see [W
 <tr><td width="50%"><a href="docs/screenshots/visualiser.jpg"><img src="docs/screenshots/visualiser.jpg" alt="The visualiser rising from behind the ridges"></a><br><sub>The visualiser rising from behind the ridges</sub></td><td width="50%"><a href="docs/screenshots/drawer.jpg"><img src="docs/screenshots/drawer.jpg" alt="The glass dock with the app drawer open"></a><br><sub>The glass dock with the app drawer open</sub></td></tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/panel.png" width="320" alt="The conky stats panel on frosted glass"></p>
+<p align="center"><img src="docs/screenshots/panel.png" width="320" alt="The hardware stats panel on frosted glass"></p>
 
 ## Requirements
 
 - **KDE Plasma 6.** It's developed and tested on Plasma 6.8 under Wayland, and should work on any recent Plasma 6. X11 sessions are less tested.
-- **Python 3**, **curl** and **cava** (cava is optional, and only needed for the visualiser).
-- **conky 1.25 or newer.** If your distro's conky is missing or older, the installer downloads the official conky AppImage and checks it against a pinned checksum. AppImages need **FUSE 2**, which is in the package lists below.
+- **Python 3** and **cava** (cava is optional, and only needed for the visualiser).
 - **Monitors:** made for two 1440p screens side by side. Dual 1080p, ultrawide and single screens are supported too.
-- **Optional:** an NVIDIA GPU for the GPU section of the stats panel (it reads `nvidia-smi`). On other GPUs that section shows `no nvidia-smi`.
+- **GPU:** the panel's GPU section reads Plasma's own sensors, so NVIDIA (with the proprietary driver) and AMD both work. The fan speed comes from `nvidia-smi` or the `amdgpu` driver.
 
 ## Install
 
@@ -65,7 +64,7 @@ Pick your distro:
 <summary><b>Fedora KDE Plasma</b></summary>
 
 ```bash
-sudo dnf install cava curl python3 fuse-libs
+sudo dnf install cava python3
 ```
 </details>
 
@@ -76,14 +75,14 @@ sudo dnf install cava curl python3 fuse-libs
 rpm-ostree install cava
 systemctl reboot
 ```
-Python, curl and FUSE are already in the image. If you skip this step, the installer offers to layer cava for you.
+Python is already in the image. If you skip this step, the installer offers to layer cava for you.
 </details>
 
 <details>
 <summary><b>Arch Linux, EndeavourOS, CachyOS, Manjaro</b></summary>
 
 ```bash
-sudo pacman -S --needed cava curl python fuse2
+sudo pacman -S --needed cava python
 ```
 </details>
 
@@ -91,23 +90,23 @@ sudo pacman -S --needed cava curl python fuse2
 <summary><b>Debian 13, Kubuntu 25.04+, KDE neon</b></summary>
 
 ```bash
-sudo apt install cava curl python3 libfuse2t64
+sudo apt install cava python3
 ```
-On older releases the FUSE package is called `libfuse2`. You need a release that ships Plasma 6.
+You need a release that ships Plasma 6.
 </details>
 
 <details>
 <summary><b>openSUSE Tumbleweed</b></summary>
 
 ```bash
-sudo zypper install cava curl python3 libfuse2
+sudo zypper install cava python3
 ```
 </details>
 
 <details>
 <summary><b>Anything else</b></summary>
 
-Install `cava`, `curl`, `python3` and FUSE 2 (often `libfuse2` or `fuse2`) with your package manager. Everything else is in the repo, and the installer only needs the standard Plasma tools.
+Install `cava` and `python3` with your package manager. Everything else is in the repo, and the installer only needs the standard Plasma tools.
 </details>
 
 If cava is still missing when you run the installer, it offers to install it with `dnf`, `pacman`, `zypper` or `apt`, or to layer it with `rpm-ostree` on Atomic systems.
@@ -124,8 +123,7 @@ Save your work first, because the installer restarts Plasma a few times. It asks
 
 What it does:
 
-- detects your network adapter, main drive, any extra drives under `/run/media` or `/var/mnt`, and how many monitors you have
-- installs the conky panel and adds it to autostart
+- adds the hardware panel to the top right of your rightmost monitor. It finds your network adapter, main drive, any extra drives under `/run/media` or `/var/mnt`, CPU and GPU by itself. An older install's conky panel is replaced, and its files are backed up
 - installs the live wallpaper and sets it **per monitor**: with two screens, each gets its half of the scene
 - starts two small user services: `sepia-cava` for the audio levels (served on `127.0.0.1` only) and `sepia-weather.timer` for the weather every 10 minutes
 - replaces your panels with the glass dock and app drawer. It pins your browser, files, terminal and (if installed) Steam, Discord and Claude. Desktop icons are hidden, but the files stay in `~/Desktop`
@@ -139,8 +137,7 @@ Everything it replaces is backed up to `~/.local/share/sepia-summit/backups/` fi
 If it guesses something wrong, or you only want some of the kit, set these before `./install.sh`:
 
 ```bash
-HEAD=0 ./install.sh            # put conky on another monitor (0 = leftmost)
-IFACE=enp5s0 DISK=nvme1n1 ./install.sh   # network adapter / drive for the panel
+PANEL=0 ./install.sh           # no hardware panel
 PLACE="Lisbon" ./install.sh    # set or change the weather town without being asked
 LIVE=0 ./install.sh            # plain static wallpaper: no visualiser, weather or sky
 DOCK=0 ./install.sh            # keep your own panels and desktop icons
@@ -194,7 +191,7 @@ python3 tools/make_wallpaper.py wallpapers --split 2
 
 ### Weather, day and night
 
-`sepia-weather` fetches the weather every 10 minutes. The stats panel shows it under the date, and the wallpaper turns it into the sky. The sun and moon are drawn where they really are at your town. You look out towards the equator, so south of it the sun sets on the left behind the big peak, and north of it on the right. Eclipses and meteor showers are worked out locally, so nothing extra is downloaded.
+`sepia-weather` fetches the weather every 10 minutes. The stats panel shows it under the date (today's high and low, rain, wind, sunrise and sunset), and the wallpaper turns it into the sky. The sun and moon are drawn where they really are at your town. You look out towards the equator, so south of it the sun sets on the left behind the big peak, and north of it on the right. Eclipses and meteor showers are worked out locally, so nothing extra is downloaded.
 
 ```bash
 sepia-weather setup "Your town"     # change the location
@@ -210,12 +207,11 @@ sepia-weather fetch                 # back to the real weather
 
 A preview lasts until `sepia-weather fetch`, or until the next timer run after 15 minutes. The seasons follow the date and your hemisphere, and recent snowfall pulls the snowline lower for a few days.
 
-Weather, day/night, seasons and the glass behind conky can each be switched off per screen in the wallpaper settings (Desktop → Configure → Sky).
+Weather, day/night and seasons can each be switched off per screen in the wallpaper settings (Desktop → Configure → Sky).
 
 ## Customising
 
-- **Different CPU:** the panel shows 16 per-thread bars, made for an 8-core/16-thread CPU. For a different thread count, add or remove `${cpubar cpuN 3,34}` entries in the PROCESSOR section of `~/.config/conky/sepia/sepia.conf`.
-- **Panel layout and colours:** edit `~/.config/conky/sepia/sepia.conf`. The colours are `color1`–`color4` near the top. Conky reloads by itself when you save, but on Wayland the reloaded panel can open on the wrong monitor; log out and back in to put it back. Panel opacity and corner radius are `ALPHA` and `RADIUS` at the top of `~/.config/conky/sepia/scripts/panel.lua`.
+- **The hardware panel:** it's an ordinary desktop widget, so you can move it with the desktop in edit mode (right-click → *Enter Edit Mode*) or add another from *Add Widgets → Sepia Hardware*. Its colours, update speed (`rate`, in ms) and layout are at the top of `~/.local/share/plasma/plasmoids/com.nexuskiwi.sepiahardware/contents/ui/main.qml`. Restart Plasma after editing: `systemctl --user restart plasma-plasmashell`.
 - **Different mountains:** change the seed, then re-run `./install.sh`. Each seed gives a different range. This needs numpy and pillow (on an Atomic system, run it in a distrobox):
   ```bash
   python3 tools/make_wallpaper.py wallpapers --seed 7
@@ -227,12 +223,11 @@ Weather, day/night, seasons and the glass behind conky can each be switched off 
 
 There's no uninstall script yet, so these steps undo the install by hand. First put your old settings back, then remove the files. The order matters: removing the wallpaper plugin first would leave the desktop black.
 
-**1. Stop the services and the panel**
+**1. Stop the services and remove the panel**
 ```bash
 systemctl --user disable --now sepia-cava.service sepia-weather.timer
-pkill -f start-panel.sh; pkill -f 'conky.*sepia.conf'   # the panel and the script that keeps it running
-rm -f ~/.config/autostart/conky-sepia.desktop
 ```
+Remove the hardware panel from the desktop too: right-click it → *Remove Sepia Hardware*.
 
 **2. Restore your panels.** Pick the newest `pre-dock-*` backup, and copy it back while Plasma is stopped:
 ```bash
@@ -256,14 +251,15 @@ For KWin's blur, run `kreadconfig6 --file kwinrc --group Effect-blur --key Sepia
 rm -rf ~/.local/share/plasma/wallpapers/com.nexuskiwi.sepiasummit \
        ~/.local/share/plasma/plasmoids/com.nexuskiwi.sepiadrawer \
        ~/.local/share/plasma/plasmoids/com.nexuskiwi.sepiatrayitem \
+       ~/.local/share/plasma/plasmoids/com.nexuskiwi.sepiahardware \
        ~/.local/share/plasma/desktoptheme/sepia-summit \
        ~/.local/share/icons/sepia-summit \
        ~/.local/share/color-schemes/SepiaSummit.colors \
        ~/.local/share/konsole/SepiaSummit.profile ~/.local/share/konsole/SepiaSummit.colorscheme \
-       ~/.config/conky/sepia ~/.config/sepia-summit ~/.cache/sepia-summit \
+       ~/.config/sepia-summit ~/.cache/sepia-summit \
        ~/.config/systemd/user/sepia-cava.service \
        ~/.config/systemd/user/sepia-weather.service ~/.config/systemd/user/sepia-weather.timer \
-       ~/.local/bin/sepia-conky ~/.local/bin/sepia-weather ~/.local/bin/sepia-cava-server \
+       ~/.local/bin/sepia-weather ~/.local/bin/sepia-cava-server \
        ~/Pictures/Wallpapers/sepia-mountains
 systemctl --user daemon-reload
 ```
@@ -271,11 +267,13 @@ Keep `~/.local/share/sepia-summit/` until you're happy everything is back, then 
 
 ## Troubleshooting
 
-**Conky doesn't show up.** Run `~/.local/bin/sepia-conky -c ~/.config/conky/sepia/sepia.conf` in a terminal to see its errors. If the AppImage won't start with a FUSE error, install FUSE 2 (see [Install](#1-install-the-packages)). If you use your distro's conky instead, it needs version 1.25+ built with Lua and Cairo.
+**The hardware panel doesn't show up.** Right-click the desktop → *Add Widgets* and search for *Sepia Hardware*. If it's listed but blank, run `journalctl --user -b | grep sepiahardware` to see its errors.
 
-**It's on the wrong monitor.** Run `HEAD=0 ./install.sh` for the leftmost monitor, `HEAD=1` for the next, and so on.
+**It's on the wrong monitor, or overlaps something.** Right-click the desktop → *Enter Edit Mode*, then drag it where you want it. Plasma remembers the spot.
 
-**Temps show `--`.** Run `~/.config/conky/sepia/scripts/temps.sh cpu`. It reads AMD (`k10temp`/`zenpower`) and Intel (`coretemp`) sensors. Make sure the right kernel module is loaded.
+**Numbers show 0 or `--`.** The panel reads Plasma's sensor service, `ksystemstats`, the same one System Monitor uses. Open System Monitor and check the sensor shows there. CPU temperatures need the right kernel module (`k10temp` for AMD, `coretemp` for Intel).
+
+**Your old conky panel is still running after updating.** Run `./install.sh` again: it stops conky and moves its files to `~/.local/share/sepia-summit/backups/conky-*`.
 
 **The wallpaper went black after install.** Plasma hasn't picked up the new plugin yet. Run `systemctl --user restart plasma-plasmashell`, or `LIVE=0 ./install.sh` to go back to the plain image.
 
@@ -288,7 +286,7 @@ If `cava` isn't found, install it (see [Install](#1-install-the-packages)) and r
 
 **No weather, or "weather unavailable".** Run `sepia-weather fetch` and check it prints no error. `systemctl --user list-timers sepia-weather.timer` should show a next run, and `~/.cache/sepia-summit/weather.qml` should exist and be recent.
 
-**The GPU section shows `no nvidia-smi`.** It needs an NVIDIA card with the proprietary driver, which provides `nvidia-smi`. Other GPUs aren't supported in the panel yet.
+**The GPU section shows 0, or the fan shows `--`.** GPU load, temperature and memory come from Plasma's sensors, which cover NVIDIA (proprietary driver) and AMD. The fan speed needs `nvidia-smi` or the `amdgpu` driver; on other GPUs it shows `--`.
 
 **"qdbus not found".** The installer couldn't find Qt's `qdbus`, so it couldn't set the wallpaper or dock automatically. Install your distro's Qt 6 tools package (`qt6-qttools` on Fedora, `qt6-tools` on Arch, `qdbus-qt6` on Debian/Ubuntu) and run `./install.sh` again.
 
@@ -296,15 +294,15 @@ If `cava` isn't found, install it (see [Install](#1-install-the-packages)) and r
 
 ```
 install.sh                    one-shot installer (safe to re-run)
-conky/                        the stats panel, its Lua background and helper scripts
 cava/config                   sepia colours for terminal CAVA
 plasma/wallpaper/             the live wallpaper plugin (com.nexuskiwi.sepiasummit)
+plasma/hardware/              the hardware stats panel widget and its helper script
 plasma/drawer/                the app drawer widget
 plasma/trayitem/              dock button for an app that lives in the tray
 plasma/sepia-cava-server.py   runs CAVA and serves audio levels on 127.0.0.1:37421
 plasma/sepia-weather.py       weather, sun, moon, eclipses and meteor showers (stdlib only)
 plasma/*.service, *.timer     the user services
-plasma/set-wallpaper.js, apply-dock.js   Plasma scripting for the wallpaper and dock
+plasma/set-wallpaper.js, apply-dock.js, apply-hardware.sh   placing the wallpaper, dock and panel
 plasma/theme/, plasma/colors/, plasma/icons/   the Plasma style, colours and icons
 konsole/                      the Konsole profile and colour scheme
 wallpapers/                   the images, with ridge cut-outs and sky/snow masks

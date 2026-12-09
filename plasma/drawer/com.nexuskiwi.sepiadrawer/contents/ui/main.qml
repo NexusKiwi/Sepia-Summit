@@ -20,7 +20,7 @@ PlasmoidItem {
     readonly property string listCommand: "python3 " + quoted(helper) + " list"
     readonly property var tabs: ["Games", "Apps", "System"]
     readonly property int edgeGap: 12
-    readonly property int topGap: 36      // the conky panel's margin
+    readonly property int topGap: 36      // the hardware panel's margin
     // Room left for the dock: beside it when it runs down the screen edge, above it at the bottom
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property int dockSpace: vertical ? 0 : 76
@@ -181,7 +181,7 @@ PlasmoidItem {
         id: drawer
         visible: false
         hideOnWindowDeactivate: true
-        // The style's dialog frame: frosted glass like the dock and the conky panel
+        // The style's dialog frame: frosted glass like the dock and the hardware panel
         backgroundHints: PlasmaCore.Dialog.StandardBackground
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         location: PlasmaCore.Types.Floating

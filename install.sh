@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Sepia desktop kit installer — Bazzite / Fedora Atomic, KDE Plasma 6.
-# Safe to re-run. Override detection with env vars, e.g.:
-#   HEAD=0 IFACE=enp5s0 DISK=nvme0n1 ./install.sh
+# Safe to re-run. Options as env vars, e.g.:
+#   PANEL=0 ./install.sh     # no hardware panel
 #   LIVE=0 ./install.sh      # plain static wallpaper, no visualiser behind the ridges
 #   PLACE="Lisbon" ./install.sh   # town for the weather (otherwise asked once)
 set -euo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
-CONF="$HOME/.config/conky/sepia"
 WPDIR="$HOME/Pictures/Wallpapers/sepia-mountains"
 LIVE="${LIVE:-1}"
 c() { printf '\033[38;2;196;160;116m%s\033[0m\n' "$*"; }
@@ -42,91 +41,12 @@ if [ ${#missing[@]} -gt 0 ]; then
   command -v cava >/dev/null || c "Continuing without them (configs will still be copied)."
 fi
 
-# 2. detect hardware bits ---------------------------------------------------
-IFACE="${IFACE:-$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}' || true)}"
-IFACE="${IFACE:-eth0}"
-
-if [ -z "${DISK:-}" ]; then
-  src="$(findmnt -no SOURCE /var/home 2>/dev/null || findmnt -no SOURCE / 2>/dev/null || true)"
-  src="${src%%[*}"
-  DISK="$(lsblk -sno NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{gsub(/[^a-zA-Z0-9]/,"",$1); print $1; exit}' || true)"
-  DISK="${DISK:-nvme0n1}"
-fi
-
-if [ -z "${HEAD:-}" ]; then
-  n=1
-  if command -v kscreen-doctor >/dev/null; then
-    n="$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^Output:' || true)"
-  fi
-  [ "${n:-1}" -ge 2 ] && HEAD=1 || HEAD=0
-fi
-
-# extra mounted drives (game drives etc.)
-EXTRA=""
-while read -r tgt; do
-  [[ "$tgt" == *'\x'* ]] && continue          # skip paths with spaces
-  label="$(basename "$tgt" | cut -c1-10)"
-  EXTRA+="\${color2}${label} \${color3}\${fs_used ${tgt}} / \${fs_size ${tgt}}\${alignr}\${fs_used_perc ${tgt}}%\n\${color2}\${fs_bar ${tgt}}\n"
-done < <(findmnt -rno TARGET 2>/dev/null | grep -E '^/(run/media/[^/]+|var/mnt|mnt|media)/[^/]+$' | head -n 3 || true)
-
-c "network: $IFACE   disk: $DISK   monitor index: $HEAD"
-[ -n "$EXTRA" ] && c "extra drives: $(findmnt -rno TARGET | grep -E '^/(run/media/[^/]+|var/mnt|mnt|media)/[^/]+$' | head -n3 | tr '\n' ' ')"
-
-# The panel needs conky 1.25+ to stay on the desktop layer under Wayland.
-# Use the system conky if it's new enough, otherwise a pinned, verified AppImage.
-CONKY_VER="1.26.2"
-CONKY_SHA="1d1390b7ebd162d3ba55d6c29693b9aa410a7afd8e6f11b05509e4716038927d"
-CONKY_URL="https://github.com/brndnmtthws/conky/releases/download/v$CONKY_VER/conky-ubuntu-24.04-x86_64-v$CONKY_VER-release.AppImage"
-CONKY_APP="$HOME/.local/bin/sepia-conky"
-
-conky_is_new_enough() {
-  local v
-  v="$("$1" --version 2>/dev/null | awk '/^conky /{print $2; exit}' | cut -d- -f1)"
-  [ -n "$v" ] && [ "$(printf '%s\n1.25.0\n' "$v" | sort -V | head -n1)" = "1.25.0" ]
-}
-
-CONKY_BIN="$(command -v conky || true)"
-if [ -z "$CONKY_BIN" ] || ! conky_is_new_enough "$CONKY_BIN"; then
-  if ! { [ -x "$CONKY_APP" ] && echo "$CONKY_SHA  $CONKY_APP" | sha256sum -c --status; }; then
-    c "Downloading conky $CONKY_VER…"
-    mkdir -p "$HOME/.local/bin"
-    tmp="$(mktemp "$HOME/.local/bin/.sepia-conky.XXXXXX")"
-    if curl -fsSL --retry 2 "$CONKY_URL" -o "$tmp" && echo "$CONKY_SHA  $tmp" | sha256sum -c --status; then
-      chmod 755 "$tmp"
-      mv -f "$tmp" "$CONKY_APP"
-    else
-      rm -f "$tmp"
-      c "Couldn't download conky $CONKY_VER. The panel may vanish on Show Desktop."
-    fi
-  fi
-  [ -x "$CONKY_APP" ] && CONKY_BIN="$CONKY_APP"
-fi
-
-# 3. conky ------------------------------------------------------------------
-mkdir -p "$CONF/scripts"
-cp "$KIT"/conky/scripts/*.sh "$KIT"/conky/scripts/*.lua "$CONF/scripts/"
-chmod +x "$CONF"/scripts/*.sh
-EXTRA_ESC="$(printf '%s' "$EXTRA" | sed 's/[&|]/\\&/g')"
-sed -e "s|@IFACE@|$IFACE|g" -e "s|@DISK@|$DISK|g" -e "s|@HEAD@|$HEAD|g" \
-    -e "s|@EXTRA_DRIVES@|$EXTRA_ESC|" \
-    "$KIT/conky/sepia.conf" > "$CONF/sepia.conf"
-
-mkdir -p "$HOME/.config/autostart"
-cat > "$HOME/.config/autostart/conky-sepia.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Conky (Sepia)
-Exec=sh -c "sleep 6 && $CONF/scripts/start-panel.sh ${CONKY_BIN:-conky} $CONF/sepia.conf $HEAD"
-X-KDE-autostart-phase=2
-Hidden=false
-EOF
-
-# 4. cava theme -------------------------------------------------------------
+# 2. cava theme -------------------------------------------------------------
 mkdir -p "$HOME/.config/cava"
 [ -f "$HOME/.config/cava/config" ] && cp "$HOME/.config/cava/config" "$HOME/.config/cava/config.bak.$(date +%s)"
 cp "$KIT/cava/config" "$HOME/.config/cava/config"
 
-# 4b. weather (conky lines + live wallpaper sky) ------------------------------
+# 2b. weather (hardware panel + live wallpaper sky) ------------------------------
 mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user"
 install -m 755 "$KIT/plasma/sepia-weather.py" "$HOME/.local/bin/sepia-weather"
 cp "$KIT/plasma/sepia-weather.service" "$KIT/plasma/sepia-weather.timer" "$HOME/.config/systemd/user/"
@@ -144,7 +64,7 @@ if command -v systemctl >/dev/null; then
 fi
 [ -f "$WCONF" ] || c "No weather location yet. Run: sepia-weather setup \"Your town\""
 
-# 5. live wallpaper plugin + audio server -----------------------------------
+# 3. live wallpaper plugin + audio server -----------------------------------
 if [ "$LIVE" = "1" ]; then
   PLUG="$HOME/.local/share/plasma/wallpapers/com.nexuskiwi.sepiasummit"
   rm -rf "$PLUG"; mkdir -p "$(dirname "$PLUG")"
@@ -161,7 +81,7 @@ if [ "$LIVE" = "1" ]; then
   fi
 fi
 
-# 6. wallpaper --------------------------------------------------------------
+# 4. wallpaper --------------------------------------------------------------
 mkdir -p "$WPDIR"
 cp "$KIT"/wallpapers/*.png "$WPDIR/"
 QDBUS="$(command -v qdbus6 || command -v qdbus || command -v qdbus-qt6 || true)"
@@ -392,12 +312,9 @@ if [ "${THEME:-1}" = "1" ] && command -v plasma-apply-desktoptheme >/dev/null; t
   fi
 fi
 
-# 7. start it ---------------------------------------------------------------
-if [ -n "$CONKY_BIN" ]; then
-  # start-panel.sh replaces any running panel and keeps conky alive, so detach it.
-  setsid -f "$CONF/scripts/start-panel.sh" "$CONKY_BIN" "$CONF/sepia.conf" "$HEAD" \
-    >/dev/null 2>&1 < /dev/null
+# 5. hardware panel ---------------------------------------------------------
+# A Plasma desktop widget at the top right of the rightmost monitor. It finds the CPU, GPU, drives
+# and network adapter itself, and replaces the conky panel from earlier versions. PANEL=0 skips this.
+if [ "${PANEL:-1}" = "1" ]; then
+  bash "$KIT/plasma/apply-hardware.sh" "$KIT" || c "Couldn't set up the hardware panel."
 fi
-
-c "All done. If the wallpaper shows black, run: systemctl --user restart plasma-plasmashell"
-if [ "$LIVE" = "1" ]; then c "Play some music — the bars rise from behind the mountains."; fi

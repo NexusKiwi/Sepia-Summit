@@ -10,15 +10,21 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
 1. **Wallpaper** — a procedural sepia mountain range (`tools/make_wallpaper.py`), rendered
    for dual, ultrawide and single screens from one shared "world", so every size shows the
    same mountains. Each image also has a `_front.png` cut-out of the nearer ridges.
-2. **Conky panel** — a hardware stats panel on the right edge (`conky/sepia.conf` plus helper scripts).
+2. **Hardware panel** — a Plasma desktop widget (`plasma/hardware/com.nexuskiwi.sepiahardware`, replaced the old
+   conky panel on 2026-12-10) at the top right of the rightmost monitor. Fast numbers come from ksystemstats through
+   `org.kde.ksysguard.sensors` `Sensor { sensorId; updateRateLimit }` (CPU per thread, GPU, memory, disk rates,
+   network); `contents/code/sepia-hardware.py` (stdlib) does `info` (runtime detection: CPU model/threads, kernel,
+   network adapter, system disk, mounted drives, GPU name) and `live` (top processes from /proc deltas, drive usage,
+   NVMe temps, GPU fan via nvidia-smi or amdgpu, weather straight from weather.json). Sensors every 500 ms, helper
+   every 1 s. `plasma/apply-hardware.sh` installs/places it and retires conky (files to backups/conky-*).
 3. **Live wallpaper** — a Plasma 6 wallpaper plugin (`plasma/wallpaper/com.nexuskiwi.sepiasummit`)
    that draws the wallpaper → full-width audio bars → the ridge cut-out, so the
    visualiser rises from the valley behind the mountains. A small local service
    (`plasma/sepia-cava-server.py`, run by `sepia-cava.service`) runs CAVA and serves
    its levels on `127.0.0.1:37421`. The QML polls that address about 30 times a second.
 4. **Weather + day/night** — `plasma/sepia-weather.py` (stdlib, Open-Meteo, run every 10 min by
-   `sepia-weather.timer`) writes `~/.cache/sepia-summit/weather.json`. Conky prints two lines from it
-   under the date. It also writes `weather.qml` (a QtObject holding the same JSON) that the wallpaper
+   `sepia-weather.timer`) writes `~/.cache/sepia-summit/weather.json`. The hardware panel shows it under
+   the date. It also writes `weather.qml` (a QtObject holding the same JSON) that the wallpaper
    loads with a Loader: the lock screen blocks **all** network access, even 127.0.0.1 (so the audio
    bars never move there), and XHR can't read files, but loading local QML works. The QML computes the sun's elevation itself from the cached
    lat/lon (so DST/seasons need nothing), draws clouds/overcast inside the `_sky.png` mask (exact,
@@ -37,11 +43,12 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
    of the moon's offset from the sun in sun radii, or the shadow's offset from the moon in moon radii)
    and `meteors` (current shower: rate seen from here, radiant alt/az). The QML interpolates samples.
 7. **Glass** — the dock and popups are frosted by KWin (the style's `translucent/` SVGs from
-   `tools/make_plasma_style.py`: panel 0.42, dialogs 0.41 to match conky's 105/255, 1.5 px cream edge,
-   KWin blur strength 11, noise 3). conky's desktop-layer window can't be blurred by KWin, so
-   `panel.lua` writes its size/monitor to `~/.cache/sepia-summit/glass.qml` and the wallpaper draws a
-   blurred copy of its `scene` item there. Desktop applets can do real glass themselves:
-   `Plasmoid.containment.wallpaperGraphicsObject` + ShaderEffectSource + MultiEffect blur.
+   `tools/make_plasma_style.py`: panel 0.42, dialogs 0.41 to match the desktop cards' 105/255, 1.5 px cream
+   edge, KWin blur strength 11, noise 3). Desktop applets (the hardware panel) do their own glass:
+   `Plasmoid.containment.wallpaperGraphicsObject` + ShaderEffectSource + MultiEffect blur (blurMax 40). The
+   source is `live: false` with a 100 ms Timer calling `scheduleUpdate()`: re-blurring every frame cost
+   ~11% of a core per card, 10 fps looks identical because clouds drift slowly. (The wallpaper's old
+   glass-behind-conky layer and its `Glass` setting were removed with conky.)
 8. **Dock + icons** — vertical floating dock on the left edge (apply-dock.js, `@LAUNCHERS@` from
    install.sh: default browser, Dolphin, Konsole, Steam, Discord, Claude), then the tray (arrow only,
    `scaleIconsToFit=false` so it stays small), the volume and network applets, and one
@@ -63,7 +70,7 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
   with `rpm-ostree install …` and need a reboot. Don't suggest `dnf install` on the host.
 - **Hardware**: Ryzen 7 5800X (16 threads, `k10temp` sensor), RTX 3070 (nvidia-smi on the
   bazzite-nvidia image), 32 GB RAM, B550M board, NVMe storage, **two monitors**.
-- The user's home data lives in `/var/home`, so the conky storage section uses that path.
+- The user's home data lives in `/var/home`, so the panel's storage section uses that path.
 
 ## Status
 
@@ -80,11 +87,7 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
   launches apps in their own scope. It also has a limit of 3 starts a minute: run `reset-failed` first.
 - On a new dock, Plasma overwrites `AppletOrder` while adding widgets, so apply-dock.js runs twice.
 - Set the accent **before** `plasma-apply-colorscheme`, which bakes the current accent into the scheme.
-- Monitors in deep sleep disconnect, and conky exits when its monitor goes away. start-panel.sh stays
-  running as a supervisor that restarts it (matched by `conky -c <config>`, because the AppImage forks).
 - The tray arrow is the `arrow-up-symbolic` icon, so editing the Plasma style's arrows does nothing.
-- Editing the live conky config makes conky reload, and on Wayland the reloaded surface opens on
-  the *active* monitor. Re-run start-panel.sh afterwards (via `systemd-run --user`) to put it back.
 - Qt ImageParticle draws every particle as a square of `size`, so sprites must be square (a tall rain
   streak image became bright blobs). Weather effects must stay faint: the owner found bright,
   dense particles painful. Use `sepia-weather preview …` and screenshot, and keep previews short.
@@ -99,8 +102,15 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
   very low-alpha particles; small bright dots read as sparkles.
 - There is no `qml` runner on the host; test QML by installing and restarting plasmashell.
 - `console.log` from the wallpaper doesn't reach the journal; `console.warn` does.
-- conky's monitor number counts screens from the left; `Qt.application.screens` is in another order,
-  so the wallpaper sorts screens by `virtualX` before matching it.
+- Desktop widget positions: Plasma ignores the scripting geometry setter and writeConfig until it restarts,
+  sometimes ignores `addWidget(x, y, …)` too, and moves a widget that would overlap another. Place by adding it,
+  then writing `ItemGeometries-WxH`/`ItemGeometriesHorizontal` in `[Containments][N]` with plasmashell stopped
+  (apply-hardware.sh asks for a short height: Plasma grows it to the card's minimum height, never shrinks it).
+  Positions snap to 16 px, so cards sit 4 px inside their applet to be 36 px from the screen edges.
+- In widget QML: Item has FINAL `left`/`right` properties (don't name aliases that); grouped access through an
+  alias to an inline-component type fails; a centred Text wider than its ColumnLayout widens the whole column
+  (fillWidth + elide); a trailing `Item { Layout.fillHeight: true }` still adds one `spacing`.
+- Qt's 7.3 pt matched conky's 8 pt small print.
 - The weather timer runs `sepia-weather refresh`, which leaves a preview alone for 15 minutes (a
   plain `fetch` replaced previews mid-eclipse).
 - `pkill -f` with a pattern that also appears in your own shell command kills that shell (exit 144).
@@ -116,11 +126,9 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
 ## Repo layout
 
 ```
-install.sh                    installer (bash, set -euo pipefail; env overrides HEAD IFACE DISK LIVE DOCK THEME LOCK PLACE)
-conky/sepia.conf              conky Lua config; @HEAD@ @IFACE@ @DISK@ @EXTRA_DRIVES@ filled by install.sh,
-                              @S@ replaced at runtime via gsub (scripts path)
-conky/scripts/temps.sh        CPU/NVMe temps found by hwmon *name* (numbering changes between boots)
-conky/scripts/gpu.sh          nvidia-smi, cached in $XDG_RUNTIME_DIR for 2 s
+install.sh                    installer (bash, set -euo pipefail; env overrides PANEL LIVE DOCK THEME LOCK PLACE)
+plasma/hardware/…/            hardware panel widget (contents/ui/main.qml, contents/code/sepia-hardware.py)
+plasma/apply-hardware.sh      installs + places the panel, retires conky from older installs
 cava/config                   sepia colours for terminal cava
 plasma/wallpaper/…/           Plasma 6 wallpaper package (metadata.json, contents/ui/main.qml,
                               contents/ui/config.qml, contents/config/main.xml)
@@ -133,7 +141,7 @@ plasma/drawer/…/              app drawer plasmoid (contents/code/sepia-drawer.
 plasma/theme/sepia-summit/    Plasma style (generated SVGs; don't hand-edit, rerun make_plasma_style.py)
 plasma/colors/                app colour scheme
 konsole/                      Konsole profile and colour scheme
-plasma/sepia-weather.py       weather fetcher + conky lines + `preview` (installed as ~/.local/bin/sepia-weather)
+plasma/sepia-weather.py       weather fetcher + `preview` (installed as ~/.local/bin/sepia-weather)
 plasma/sepia-weather.{service,timer}  10-minute refresh
 tools/make_wallpaper.py       generator (numpy + Pillow). --seed, --split, --only, --masks-only (_sky/_snow
                               masks + scene.js; the images themselves stay bit-identical)
@@ -152,7 +160,7 @@ docs/screenshots/             real README captures (hero, panel, gallery); IP + 
 
 | role | hex |
 |---|---|
-| darkest / panel background | `#1c120c` (conky at argb 150) |
+| darkest / panel background | `#1c120c` (cards at alpha 105/255 over glass) |
 | dark base | `#4a3221` |
 | dim labels | `#b89b7c` |
 | tan accent / headings | `#c4a074` |
@@ -179,9 +187,8 @@ docs/screenshots/             real README captures (hero, panel, gallery); IP + 
    Bazzite is immutable, so themes go in a writable location; check the Bazzite docs.
 4. ~~**Moving sun**~~ — done (with eclipses and meteor showers).
 5. **Splash screen** — custom Plasma splash (the peak fading in on the sepia sky).
-6. The friend's machine may have different hardware. Keep auto-detection robust: CPU
-   thread count (the per-core bars are hard-coded to 16), non-NVIDIA GPUs (gpu.sh only knows
-   nvidia-smi; AMD could use `/sys/class/drm/card*/device/gpu_busy_percent` + hwmon `amdgpu`).
+6. The friend's machine may have different hardware. The hardware panel now detects thread count, GPU
+   (ksystemstats covers NVIDIA and AMD), drives and network at runtime; untested on non-NVIDIA hardware.
 
 ## Conventions
 
@@ -191,7 +198,7 @@ docs/screenshots/             real README captures (hero, panel, gallery); IP + 
   numpy/Pillow are fine for the generator, which can run in a distrobox.
 - Regenerating wallpapers changes about 90 MB of PNGs. Only commit them when the art actually changes.
 - README images are real captures only (no mock-ups left). If a mock-up is ever needed, label it as one.
-- README screenshots are real captures in `docs/screenshots/` (full native resolution, JPG q88). Shoot them with `sepia-weather preview …` and KWin Show Desktop (`qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.showDesktop true`), blur the conky LAN IP and the Hue light name, never show the location, then `sepia-weather fetch`.
+- README screenshots are real captures in `docs/screenshots/` (full native resolution, JPG q88). Shoot them with `sepia-weather preview …` and KWin Show Desktop (`qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.showDesktop true`), blur the panel's LAN IP and the Hue light name, never show the location (the panel's sunrise/sunset and high/low reveal it: a preview only neutralises sunrise/sunset and adds "(preview)" to the label, so also overwrite label/temp/feels/max/min/rain_chance/wind in the cached weather.json; the panel re-reads it every second). Show Desktop didn't hide Konsole: minimise windows with a KWin script instead, keep the owner's personal desktop widgets out of shots (only the Hue card has appeared, name blurred), then `sepia-weather fetch`.
   Real screenshots from the owner's desktop are welcome.
 - Remote: `github.com/NexusKiwi/Sepia-Summit` (branch `main`). The repo is public, so commit as
   `NexusKiwi <NexusKiwi@users.noreply.github.com>`.
