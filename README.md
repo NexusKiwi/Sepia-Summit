@@ -6,7 +6,7 @@ A live mountain wallpaper with real weather, a sun and moon in their real positi
 
 [![Sepia Summit on two 1440p monitors: the glass dock on the left, the stats panel on the right, and the visualiser behind the ridges](docs/screenshots/desktop.jpg)](docs/screenshots/desktop.jpg)
 
-<p align="center"><sub>A real capture of two 1440p monitors (click for full size). The light-control widget beside the stats panel is the author's own and isn't part of the kit.</sub></p>
+<p align="center"><sub>A real capture of two 1440p monitors (click for full size).</sub></p>
 
 <p align="center">
   <a href="#features">Features</a> ·

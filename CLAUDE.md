@@ -153,7 +153,7 @@ plasma/trayitem/…/            dock button for a StatusNotifierItem tray app (c
 wallpapers/                   generated PNGs (+ _LEFT/_RIGHT halves for dual, + _front cut-outs,
                               + _sky masks: white with alpha = open sky, because MultiEffect masks by alpha,
                               + _snow masks: alpha = snow level)
-docs/screenshots/             real README captures (hero, panel, gallery); IP + Hue light name blurred
+docs/screenshots/             real README captures (hero, panel, gallery); LAN IP blurred, no personal widgets
 ```
 
 ## Design language (keep consistent)
@@ -198,7 +198,7 @@ docs/screenshots/             real README captures (hero, panel, gallery); IP + 
   numpy/Pillow are fine for the generator, which can run in a distrobox.
 - Regenerating wallpapers changes about 90 MB of PNGs. Only commit them when the art actually changes.
 - README images are real captures only (no mock-ups left). If a mock-up is ever needed, label it as one.
-- README screenshots are real captures in `docs/screenshots/` (full native resolution, JPG q88). Shoot them with `sepia-weather preview …` and KWin Show Desktop (`qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.showDesktop true`), blur the panel's LAN IP and the Hue light name, never show the location (the panel's sunrise/sunset and high/low reveal it: a preview only neutralises sunrise/sunset and adds "(preview)" to the label, so also overwrite label/temp/feels/max/min/rain_chance/wind in the cached weather.json; the panel re-reads it every second). Show Desktop didn't hide Konsole: minimise windows with a KWin script instead, keep the owner's personal desktop widgets out of shots (only the Hue card has appeared, name blurred), then `sepia-weather fetch`.
+- README screenshots are real captures in `docs/screenshots/` (full native resolution, JPG q88). Shoot them with `sepia-weather preview …` and KWin Show Desktop (`qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.showDesktop true`), blur the panel's LAN IP, never show the location (the panel's sunrise/sunset and high/low reveal it: a preview only neutralises sunrise/sunset and adds "(preview)" to the label, so also overwrite label/temp/feels/max/min/rain_chance/wind in the cached weather.json; the panel re-reads it every second). Show Desktop didn't hide Konsole: minimise windows with a KWin script instead, keep the owner's personal desktop widgets (Hue light, etc.) out of shots: they aren't part of the kit. Back up the appletsrc, remove them by script, shoot, then restore the file with plasmashell stopped, then `sepia-weather fetch`.
   Real screenshots from the owner's desktop are welcome.
 - Remote: `github.com/NexusKiwi/Sepia-Summit` (branch `main`). The repo is public, so commit as
   `NexusKiwi <NexusKiwi@users.noreply.github.com>`.
