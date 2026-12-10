@@ -1,7 +1,7 @@
 // Sepia Hardware: the Sepia Summit hardware panel as a desktop widget (replaces the conky panel).
 // Fast-changing numbers come from Plasma's sensor service (ksystemstats, the same source as System
 // Monitor); contents/code/sepia-hardware.py finds the hardware at runtime and covers the rest
-// (top processes, drive usage, NVMe temps, GPU fan, weather lines). Section headings open System Monitor.
+// (top processes, drive usage, NVMe temps, weather lines). Section headings open System Monitor.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -23,12 +23,12 @@ PlasmoidItem {
     readonly property color sheet: Qt.rgba(0x1c / 255, 0x12 / 255, 0x0c / 255, onDesktop ? 105 / 255 : 0.92)
     readonly property string helper: Qt.resolvedUrl("../code/sepia-hardware.py").toString().replace("file://", "")
     readonly property int rate: 500   // ms, sensor updates (conky used 1500)
-    readonly property int liveRate: 1000   // ms, the helper (top processes, drives, fan, weather)
+    readonly property int liveRate: 1000   // ms, the helper (top processes, drives, weather)
 
     // what to watch, from `sepia-hardware info`
     property var hw: ({ cpu: "", threads: 0, kernel: "", iface: "", disk: "", drives: [], gpu: "" })
     // the slower half, from `sepia-hardware live`
-    property var live: ({ top: [], drives: [], nvme: [], fan: "--", weather: null })
+    property var live: ({ top: [], drives: [], nvme: [], weather: null })
     property date now: new Date()
 
     readonly property string infoCommand: "python3 -I " + quoted(helper) + " info"
@@ -118,7 +118,7 @@ PlasmoidItem {
             height: parent.height
             width: Math.max(0, Math.min(1, parent.frac)) * parent.width
             color: parent.colour
-            Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+            // no Behavior: a 400 ms glide on 500 ms updates kept the monitor redrawing nonstop (~12 W of GPU)
         }
     }
     component Mono: Text {
@@ -345,7 +345,7 @@ PlasmoidItem {
                 Heading { title: "GRAPHICS"; note: root.hw.gpu }
                 Line {
                     leftText: root.kv("load", root.pct(gpuUsage.value) + "%")
-                    rightText: root.kv("temp", root.pct(gpuTemp.value) + "°C") + "  " + root.kv("fan", root.live.fan + "%")
+                    rightText: root.kv("temp", root.pct(gpuTemp.value) + "°C")
                 }
                 Bar { frac: (gpuUsage.value || 0) / 100 }
                 Line {

@@ -7,7 +7,7 @@ The widget gets CPU/GPU/memory/network/disk-rate numbers from Plasma's own senso
   sepia-hardware info    hardware to watch, found at runtime (JSON): CPU model and threads, kernel,
                          network interface, system disk, mounted drives, GPU name
   sepia-hardware live    every few seconds (JSON): top processes, drive usage, NVMe temps,
-                         GPU fan, the weather
+                         the weather (no GPU fan: nvidia-smi cost ~50 ms of CPU every second)
 """
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -144,20 +144,6 @@ def nvme_temps():
     return temps
 
 
-def gpu_fan():
-    out = sh("nvidia-smi", "--query-gpu=fan.speed", "--format=csv,noheader,nounits")
-    if out and out.splitlines()[0].strip().isdigit():
-        return out.splitlines()[0].strip()
-    # amdgpu exposes the fan in hwmon as pwm1 (0-255)
-    for h in Path("/sys/class/hwmon").glob("hwmon*"):
-        try:
-            if (h / "name").read_text().strip() == "amdgpu":
-                return str(round(int((h / "pwm1").read_text()) * 100 / 255))
-        except (OSError, ValueError):
-            pass
-    return "--"
-
-
 def weather():
     """Current weather from sepia-weather's cache (written every 10 minutes by its timer)."""
     try:
@@ -179,7 +165,6 @@ def live(paths):
         "top": top(),
         "drives": [usage(p) for p in paths],
         "nvme": nvme_temps(),
-        "fan": gpu_fan(),
         "weather": weather(),
     }
 

@@ -2,7 +2,7 @@
 """Weather sprites for the live wallpaper (numpy + Pillow, like make_wallpaper.py).
 
 Writes into plasma/wallpaper/com.nexuskiwi.sepiasummit/contents/images/:
-  cloud1..5.png   soft sepia cumulus, lit from the left like the mountains
+  bank1..6.png    long, flat-shaded cloud banks in four shapes (they replaced the cumulus puffs)
   stratus1..2.png long thin cloud bands for overcast skies
   rain.png        one rain streak      snow.png   one soft flake
   sun.png         the sun's disc with its tight halo (the live wallpaper places it)
@@ -55,6 +55,52 @@ def cumulus(rng, w=1000, h=460):
     up_left = np.roll(dens, (14, 14), (0, 1))             # density of the up-left neighbour
     lit = np.clip(0.6 + 0.8 * (dens - up_left) + 0.35 * (1 - ys / base), 0, 1)
     return to_rgba(lit, alpha, blur=5)
+
+
+def stretched_fbm(rng, w, h, cell, sx, octaves=5):
+    """fbm stretched sideways by sx, so shapes lie flat like the ridges."""
+    n = fbm(rng, max(8, w // sx), h, max(2, cell // sx), octaves)
+    return np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), float) / 255
+
+
+def cloudbank(rng, w=2400, h=720):
+    """A long, low cloud bank in the wallpaper's flat painted style: soft vapour with a flat base and
+    a ragged top made from sideways-stretched noise (no round puffs), lit from the upper left like
+    the mountains and greyer underneath. Each bank draws its own shape: a long thin layer, a broad
+    low heap, a bank with two humps, or a wispy one with a second layer above."""
+    ys, xs = np.mgrid[0:h, 0:w].astype(float)
+    t = xs[0] / w
+    kind = rng.integers(0, 4)
+    tall = (0.28, 0.52, 0.42, 0.3)[kind] * rng.uniform(0.85, 1.15)      # share of h the bank stands up
+    base = h * rng.uniform(0.7, 0.85)
+    env = np.zeros(w)
+    for _ in range((1, 1, 2, 1)[kind] + int(rng.integers(0, 2))):
+        env = np.maximum(env, rng.uniform(0.55, 1.0) * np.exp(-((t - rng.uniform(0.25, 0.75)) / rng.uniform(0.15, 0.32)) ** 2))
+    env = np.maximum(env, rng.uniform(0.2, 0.4) * np.exp(-((t - 0.5) / rng.uniform(0.3, 0.45)) ** 2))   # trailing layer
+    env *= np.clip(np.minimum(t, 1 - t) / 0.1, 0, 1)
+
+    def layer(base, env, tall, rough):
+        top = base - env * h * tall
+        edge = stretched_fbm(rng, w, h, 200, int(rng.integers(3, 6)), octaves=3)
+        fine = stretched_fbm(rng, w, h, 120, 4, octaves=2)
+        inside = (base - ys) / np.maximum(base - top, 1)[None, :]
+        d = np.clip(1.25 - inside + (edge - 0.5) * rough + (fine - 0.5) * 0.1, 0, 1)
+        ragged = base + (fbm(rng, w, 2, 48, octaves=4)[0] - 0.5) * h * 0.04
+        d *= np.clip((ragged[None, :] - ys) / (h * 0.04), 0, 1)
+        return d * np.clip(env[None, :] * 4, 0, 1), inside, fine
+
+    dens, inside, fine = layer(base, env, tall, rng.uniform(0.7, 1.1))
+    if kind == 3:                                                       # thin higher layer
+        env2 = env * rng.uniform(0.5, 0.8) * np.roll(np.ones(w), 0)
+        d2, _, _ = layer(base - h * rng.uniform(0.25, 0.35), np.roll(env2, int(rng.integers(-w // 5, w // 5))), 0.1, 1.2)
+        dens = np.maximum(dens, d2 * 0.7)
+    alpha = rng.uniform(0.6, 0.75) * np.clip((dens - 0.12) / 0.45, 0, 1) ** 1.2
+    # shading: muted, close to the sky; a little lighter at the top and on up-left facing edges
+    soft = np.asarray(Image.fromarray((dens * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(28)), float) / 255
+    face = soft - np.roll(soft, (24, 40), (0, 1))
+    lit = np.clip(0.3 + 0.35 * np.clip(inside, 0, 1) + 0.6 * face + 0.04 * (fine - 0.5)
+                  - 0.15 * np.clip((ys - (base - h * 0.08)) / (h * 0.08), 0, 1), 0, 1)
+    return to_rgba(lit, alpha, blur=6)
 
 
 def stratus(rng, w=2400, h=260):
@@ -224,7 +270,10 @@ def main():
     rng = np.random.default_rng(a.seed + 300)
     os.makedirs(OUT, exist_ok=True)
     for i in range(1, 6):
-        cumulus(rng).save(os.path.join(OUT, f"cloud{i}.png"), optimize=True)
+        cumulus(rng)                 # no longer drawn, but still run so the stratus bands keep their shapes
+    bank_rng = np.random.default_rng(a.seed + 500)     # own stream: the other sprites stay the same
+    for i in range(1, 7):
+        cloudbank(bank_rng).save(os.path.join(OUT, f"bank{i}.png"), optimize=True)
     for i in range(1, 3):
         stratus(rng).save(os.path.join(OUT, f"stratus{i}.png"), optimize=True)
     rain().save(os.path.join(OUT, "rain.png"))

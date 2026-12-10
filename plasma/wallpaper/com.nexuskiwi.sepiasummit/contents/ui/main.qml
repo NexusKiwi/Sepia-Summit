@@ -2,11 +2,15 @@
 // Layers, back to front:
 //   1. the full wallpaper image
 //   2. the sun at its real position (and the moon's disc during a solar eclipse), then weather in the
-//      sky (clouds, overcast deck), all masked by *_sky.png so they stay behind the peaks
+//      sky (cloud banks, overcast deck), all masked by *_sky.png so they stay behind the peaks
+//   2a. low cloud banks in front of the far peaks (unmasked; the ridge cut-out still covers them)
 //   3. audio visualiser bars, their base hidden down in the valley (Baseline)
 //   4. a cut-out of the nearer ridges (the *_front.png), so bars rise from behind them
 //   3a. seasonal snow on the far peaks: the wallpaper brightened, through *_snow.png with a moving threshold
-//   4a. valley mist, then trees on the nearer hills (positions from ../code/scene.js), swaying in the wind
+//   4a. valley mist, then trees on the nearer hills (positions from ../code/scene.js), leaning with the wind
+// Nothing moves on a timer: clouds, mist and trees are still, so an idle desktop only redraws when
+// something changes. Occasional animations (particles, stars, meteors, bars) stop while a window
+// fills the monitor (CoverWatch.qml).
 //   5. light: overcast dimming, dawn/dusk glow, night; then moon and stars (sky only), fog, rain/snow,
 //      lightning, and the seasonal particles (fireflies, autumn leaves, pollen, snow blowing off peaks)
 // Audio levels come from sepia-cava-server on 127.0.0.1 (the lock screen blocks all network
@@ -95,10 +99,8 @@ WallpaperItem {
     readonly property real night: dayNightOn ? Math.max(smooth(-1, -11, elevation),
                                                         solar.on ? 0.85 * smooth(0.75, 1, solar.obsc) : 0) : 0
     readonly property real dusk: dayNightOn ? Math.max(0, 1 - Math.abs(elevation - 1) / 7) : 0
-    readonly property real windPx: (4 + (weatherOn && wx ? wx.wind_kmh : 8) * 0.6) * height / 1440
     // wind direction is where it blows FROM: westerlies push clouds to the right
     readonly property int windSign: weatherOn && wx && Math.sin(wx.wind_dir * Math.PI / 180) > 0 ? -1 : 1
-    property real drift: 0                       // seconds, advances clouds, mist and tree sway
     readonly property real wind: weatherOn && wx ? wx.wind_kmh : 8
     readonly property real temp: wx ? wx.temp : 15
 
@@ -132,13 +134,26 @@ WallpaperItem {
         const names = ["summer", "autumn", "winter", "spring"]
         if (wx && wx.season && names.indexOf(wx.season) >= 0) { yearPhase = names.indexOf(wx.season) / 4; return }
         const d = new Date()
-        const doy = (d - new Date(d.getFullYear(), 0, 1)) / 86400000
+        // whole days: a value that crept every minute restarted the 30 s snowline fade every minute,
+        // keeping the GPU busy on an idle desktop even with no snow showing
+        const doy = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 86400000)
         // a few weeks after the solstice, when it's actually warmest
         const mid = wx && wx.latitude < 0 ? 15 : 196
         yearPhase = (((doy - mid) / 365.25) % 1 + 1) % 1
     }
-    // 12 clouds per screen-width of sky (more when one image spans several screens)
-    readonly property int cloudSlots: Math.max(12, Math.round(12 * skyWide / Math.max(1, width)))
+    // cloud banks: 4 in the sky and 2 low ones in front of the far peaks per screen-width of sky
+    // (more when one image spans several screens). Each fades in at its own cloud-cover threshold,
+    // spread by the golden ratio so the first ones to appear are spread across the desktop.
+    readonly property int bankSlots: Math.max(4, Math.round(4 * skyWide / Math.max(1, width)))
+    readonly property int lowBankSlots: Math.max(2, Math.round(2 * skyWide / Math.max(1, width)))
+    function bankShown(threshold) { return smooth(threshold, threshold + 0.12, cover) }
+
+    // true while a window fills this monitor: occasional animations (particles, twinkling stars,
+    // meteors, lightning, the visualiser poll) stop, so the hidden desktop costs nothing. The day/night
+    // cycle and eclipses keep going (once a minute / once a second), so they show through see-through windows.
+    // CoverWatch needs the task manager, which the lock screen doesn't have: there it stays false.
+    readonly property bool screenCovered: coverWatch.item ? coverWatch.item.covered : false
+    Loader { id: coverWatch; active: !span; source: "CoverWatch.qml" }
 
     function smooth(a, b, v) { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
     function rnd(i, k) { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }
@@ -270,11 +285,6 @@ WallpaperItem {
     }
     Timer { interval: 60000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.fetchWeather() }
     // ~15 fps is plenty for clouds moving a few pixels a second
-    Timer {
-        interval: 66; repeat: true
-        running: root.weatherOn && root.cover > 0 || root.mist > 0 || root.seasonsOn && root.shownTrees.length > 0
-        onTriggered: root.drift += 0.066
-    }
 
     // World units (make_wallpaper.py: 1 = image height, x = 0 at the centre of the full image)
     // to this item's coordinates: x = x0 + wx * s, y = y0 + wy * s
@@ -301,15 +311,18 @@ WallpaperItem {
         return out
     }
 
-    // The sky mask, laid out exactly like the wallpaper image, used as an alpha mask
+    // The sky mask, laid out exactly like the wallpaper image, used as an alpha mask. Half
+    // resolution (image and layer) is plenty for soft cloud edges and saves ~20 MB RAM per screen.
     Item {
         id: skyMask
         anchors.fill: parent
         visible: false
         layer.enabled: true
+        layer.textureSize: Qt.size(Math.ceil(width / 2), Math.ceil(height / 2))
         Image {
             x: root.sliceX; width: root.sliceW; height: parent.height
             source: root.skySource
+            sourceSize.width: Math.ceil(root.sliceW / 2)
             fillMode: Image.PreserveAspectCrop
             smooth: true
         }
@@ -423,24 +436,26 @@ WallpaperItem {
                     source: "../images/stratus" + (index % 2 + 1) + ".png"
                     width: root.height * 1.78 * (1.1 + 0.3 * root.rnd(index, 7)); height: root.height * 0.2
                     y: root.height * (0.06 + 0.13 * index)
-                    x: root.skyLeft + ((root.rnd(index, 8) * span + root.windSign * root.drift * root.windPx * 0.5) % span + span) % span - width
+                    x: root.skyLeft + root.rnd(index, 8) * span - width
                     opacity: Math.max(0, root.overcast - 0.2) * 0.8
                     Behavior on opacity { NumberAnimation { duration: 20000 } }
                 }
             }
-            // puffy clouds: how many depends on the cloud cover
+            // cloud banks behind the peaks: more fade in as the cover rises, dimmer under a grey deck
             Repeater {
-                model: root.cloudSlots
+                model: root.bankSlots
                 Image {
-                    readonly property real scale0: (0.32 + 0.4 * root.rnd(index, 2)) * root.height / 1440
-                    readonly property real span: root.skyWide + width
-                    source: "../images/cloud" + (index % 5 + 1) + ".png"
-                    width: 1000 * scale0; height: 460 * scale0
-                    y: root.height * (0.02 + 0.3 * root.rnd(index, 1))
-                    x: root.skyLeft + ((root.rnd(index, 0) * span + root.windSign * root.drift * root.windPx * (0.7 + 0.6 * root.rnd(index, 3))) % span + span) % span - width
-                    // dimmer under a grey deck, so they don't outshine an overcast sky
-                    opacity: index < Math.round(root.cover * root.cloudSlots) ? 0.85 - 0.4 * root.overcast : 0
-                    Behavior on opacity { NumberAnimation { duration: 15000 } }
+                    readonly property real threshold: 0.08 + 0.8 * ((index * 0.618 + 0.3) % 1)
+                    source: "../images/bank" + (index % 6 + 1) + ".png"
+                    sourceSize: Qt.size(1200, 360)          // half size: soft clouds, a quarter of the memory
+                    width: root.height * (1.0 + 0.6 * root.rnd(index, 23)); height: width * 0.3
+                    x: root.skyLeft + ((index + 0.5) / root.bankSlots + (root.rnd(index, 22) - 0.5) * 0.6 / root.bankSlots) * root.skyWide - width / 2
+                    y: root.height * (-0.02 + 0.2 * root.rnd(index, 24))
+                    mirror: root.rnd(index, 25) > 0.5
+                    smooth: true
+                    opacity: root.bankShown(threshold) * (0.9 - 0.4 * root.overcast)
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 20000 } }
                 }
             }
         }
@@ -448,17 +463,19 @@ WallpaperItem {
         // ---- seasonal snow on the far peaks -------------------------------------------
         // The wallpaper itself, brightened, shown where the snow level (alpha of *_snow.png) is above
         // 1 - snowShown, so the painted light and shade carry through onto the snow.
+        // only loaded while snow shows (most of the year it isn't): a full-size image plus its layer
+        readonly property bool snowOn: root.seasonsOn && root.snowShown > 0.02
         Item {
             id: snowMask
             x: root.sliceX; width: root.sliceW; height: parent.height
             visible: false
-            layer.enabled: true
-            Image { anchors.fill: parent; source: root.seasonsOn ? root.snowSource : ""; fillMode: Image.PreserveAspectCrop; smooth: true }
+            layer.enabled: scene.snowOn
+            Image { anchors.fill: parent; source: scene.snowOn ? root.snowSource : ""; fillMode: Image.PreserveAspectCrop; smooth: true }
         }
         MultiEffect {
             x: bgImage.x; width: bgImage.width; height: bgImage.height
             source: bgImage
-            visible: root.seasonsOn && root.snowShown > 0.02
+            visible: scene.snowOn
             brightness: 0.22
             maskEnabled: true
             maskSource: snowMask
@@ -467,12 +484,33 @@ WallpaperItem {
             opacity: 0.65
         }
 
+        // ---- low cloud banks in front of the far peaks ------------------------------------
+        // Not masked by the sky: they cross the big peak's slopes. The nearer ridges (the front cut-out,
+        // drawn after the bars) still stand in front of them. Only on fairly cloudy days.
+        Repeater {
+            model: root.weatherOn ? root.lowBankSlots : 0
+            Image {
+                readonly property real threshold: 0.2 + 0.7 * ((index * 0.618 + 0.75) % 1)
+                source: "../images/bank" + ((index + 3) % 6 + 1) + ".png"
+                sourceSize: Qt.size(1200, 360)
+                width: root.height * (1.3 + 0.6 * root.rnd(index, 33)); height: width * 0.3
+                x: root.skyLeft + ((index + 0.5) / root.lowBankSlots + (root.rnd(index, 32) - 0.5) * 0.5 / root.lowBankSlots) * root.skyWide - width / 2
+                y: root.height * (0.42 + 0.12 * root.rnd(index, 34)) - height * 0.8
+                mirror: root.rnd(index, 35) > 0.5
+                smooth: true
+                opacity: root.bankShown(threshold) * (0.75 - 0.3 * root.overcast)
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 20000 } }
+            }
+        }
+
         Item {
             id: viz
             anchors.fill: parent
             visible: root.showBars
             opacity: root.barOpacity
-            layer.enabled: root.glow && root.showBars
+            // the glow's buffers only exist while sound plays (no GPU time to save, but memory)
+            layer.enabled: root.glow && root.showBars && !root.audioIdle
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowColor: root.barColor
@@ -498,7 +536,8 @@ WallpaperItem {
                         GradientStop { position: 0.0; color: Qt.rgba(root.barColor.r, root.barColor.g, root.barColor.b, 1.0) }
                         GradientStop { position: 1.0; color: Qt.rgba(root.barColor.r, root.barColor.g, root.barColor.b, 0.25) }
                     }
-                    Behavior on height { NumberAnimation { duration: 70 } }
+                    // glide over one whole poll interval, so the bars never pause between updates
+                    Behavior on height { NumberAnimation { duration: 100 } }
                 }
             }
         }
@@ -511,7 +550,7 @@ WallpaperItem {
             smooth: true
         }
 
-        // ---- valley mist, drifting with the wind ----------------------------------------
+        // ---- valley mist ----------------------------------------
         Item {
             anchors.fill: parent
             opacity: root.mist
@@ -524,7 +563,7 @@ WallpaperItem {
                     source: "../images/stratus" + (index % 2 + 1) + ".png"
                     width: root.height * 1.6; height: root.height * 0.12
                     y: root.height * (0.62 + 0.07 * index)
-                    x: root.skyLeft + ((root.rnd(index, 30) * span + root.windSign * root.drift * root.windPx * 0.35) % span + span) % span - width
+                    x: root.skyLeft + root.rnd(index, 30) * span - width
                     opacity: 0.32 - 0.04 * index
                 }
             }
@@ -551,13 +590,12 @@ WallpaperItem {
                     width: modelData[2] * root.map.s / 0.94; height: width
                     x: root.map.x0 + modelData[0] * root.map.s - width / 2
                     y: root.map.y0 + modelData[1] * root.map.s - height
-                    // lean away from the wind and sway around that, conifers stiffer
+                    // lean away from the wind, conifers stiffer
                     transform: [
                         Scale { origin.x: tree.width / 2; xScale: tree.modelData[6] ? -1 : 1 },
                         Rotation {
                             origin.x: tree.width / 2; origin.y: tree.height
-                            angle: (tree.conifer ? 0.6 : 1) * (root.windSign * Math.min(5, root.wind * 0.08) * (0.7 + 0.3 * tree.r)
-                                   + Math.min(2.5, 0.3 + root.wind * 0.035) * Math.sin(root.drift * (1.1 + 0.6 * tree.r) + tree.r * 40))
+                            angle: (tree.conifer ? 0.6 : 1) * root.windSign * Math.min(5, root.wind * 0.08) * (0.7 + 0.3 * tree.r)
                         }
                     ]
                     Image {
@@ -705,7 +743,7 @@ WallpaperItem {
                 // see from here) shown at 60% of that rate, each streaking away from the radiant.
                 readonly property real rate: root.wx && root.wx.meteors ? root.wx.meteors.rate : 0
                 Timer {
-                    running: root.night > 0.8 && root.cover < 0.5
+                    running: root.night > 0.8 && root.cover < 0.5 && !root.screenCovered
                     repeat: true
                     interval: 30000
                     onTriggered: {
@@ -745,7 +783,7 @@ WallpaperItem {
                     color: "#fff4dc"
                     opacity: 0.35 + 0.65 * root.rnd(index, 13)
                     SequentialAnimation on opacity {
-                        running: index % 9 === 0 && root.night > 0
+                        running: index % 9 === 0 && root.night > 0 && !root.screenCovered
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.2; duration: 1200 + 2000 * root.rnd(index, 14); easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0; duration: 1200 + 2000 * root.rnd(index, 15); easing.type: Easing.InOutSine }
@@ -777,6 +815,7 @@ WallpaperItem {
             onWantedChanged: if (!wanted) { draining = true; weatherDrain.restart() }
             Timer { id: weatherDrain; interval: 17000; onTriggered: weatherParticles.draining = false }
             running: wanted || draining
+            paused: root.screenCovered   // hidden: freeze in place, carry on when uncovered
             // slant with the wind, up to ~18°
             readonly property real slant: root.windSign * Math.min(18, (root.wx ? root.wx.wind_kmh : 0) * 0.35)
 
@@ -845,6 +884,7 @@ WallpaperItem {
             onWantedChanged: if (!wanted) { draining = true; lifeDrain.restart() }
             Timer { id: lifeDrain; interval: 12000; onTriggered: life.draining = false }
             running: wanted || draining
+            paused: root.screenCovered   // hidden: freeze in place, carry on when uncovered
 
             ImageParticle {
                 groups: ["fly"]
@@ -944,7 +984,7 @@ WallpaperItem {
                 NumberAnimation { target: flash; property: "opacity"; to: 0; duration: 1500; easing.type: Easing.OutQuad }
             }
             Timer {
-                running: root.weatherOn && root.sky === "storm"
+                running: root.weatherOn && root.sky === "storm" && !root.screenCovered
                 repeat: true
                 interval: 9000
                 onTriggered: { interval = 15000 + Math.random() * 30000; flashAnim.restart() }
@@ -979,38 +1019,66 @@ WallpaperItem {
         brightness: 0.05
     }
 
-    // ~30 fps poll of the local CAVA server. If it isn't running the bars
-    // simply stay down and this looks like the normal wallpaper.
+    // Audio levels from the local CAVA server: 10 checks a second while sound plays (the bars glide
+    // between them). After silence
+    // (bars all the way down) the next request asks the server to hold it until sound starts
+    // (?wait=25), so nothing polls while it's quiet. If the server isn't running (or on the lock
+    // screen, which blocks the network) the bars stay down and it retries every 5 s.
+    property bool audioIdle: false
     Timer {
-        interval: 33
+        interval: 100
         repeat: true
-        running: root.showBars && root.fgSource !== ""
-        onTriggered: {
-            if (root.busy) return
-            root.busy = true
-            const xhr = new XMLHttpRequest()
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState !== XMLHttpRequest.DONE) return
-                root.busy = false
-                let raw = []
-                if (xhr.status === 200 && xhr.responseText.length > 0)
-                    raw = xhr.responseText.split(";")
-                const n = root.barCount
-                const old = root.levels
-                const out = new Array(n)
-                for (let i = 0; i < n; i++) {
-                    let t = 0
-                    if (raw.length > 0) {
-                        const j = Math.min(raw.length - 1, Math.floor(i * raw.length / n))
-                        t = Math.min(1, (parseInt(raw[j]) || 0) / 1000)
-                    }
-                    const o = i < old.length ? old[i] : 0
-                    out[i] = t > o ? t : o * 0.8 + t * 0.2   // fast rise, slow fall
-                }
-                root.levels = out
+        running: root.showBars && root.fgSource !== "" && !root.screenCovered && !root.busy
+        onTriggered: root.pollBars()
+    }
+    Timer { id: barsOffline; interval: 5000; onTriggered: root.busy = false }
+    function pollBars() {
+        busy = true
+        const xhr = new XMLHttpRequest()
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status !== 200) {
+                if (root.levels.length) root.levels = []
+                root.audioIdle = false
+                barsOffline.restart()            // stays busy until then
+                return
             }
-            xhr.open("GET", root.endpoint)
-            xhr.send()
+            const raw = xhr.responseText.length > 0 ? xhr.responseText.split(";") : []
+            const n = root.barCount
+            const old = root.levels
+            const target = new Array(n)
+            for (let i = 0; i < n; i++) {
+                let t = 0
+                if (raw.length > 0) {
+                    const j = Math.min(raw.length - 1, Math.floor(i * raw.length / n))
+                    t = Math.min(1, (parseInt(raw[j]) || 0) / 1000)
+                }
+                target[i] = t
+            }
+            // blend each bar with its neighbours, so the row flows as one shape instead of jagged
+            // single bars (binomial weights 1 4 6 4 1, lifted a little for the lost peak height)
+            const W = [1, 4, 6, 4, 1]
+            const out = new Array(n)
+            let up = false
+            for (let i = 0; i < n; i++) {
+                let sum = 0, wsum = 0
+                for (let k = -2; k <= 2; k++) {
+                    const j = i + k
+                    if (j < 0 || j >= n) continue
+                    sum += W[k + 2] * target[j]; wsum += W[k + 2]
+                }
+                const t = Math.min(1, 1.15 * sum / wsum)
+                const o = i < old.length ? old[i] : 0
+                out[i] = t > o ? t : o * 0.8 + t * 0.2   // fast rise, slow fall
+                if (out[i] > 0.002) up = true
+            }
+            // all the way down: clear once, then wait for sound instead of polling
+            root.audioIdle = !up
+            if (up) root.levels = out
+            else if (old.length) root.levels = []
+            root.busy = false
         }
+        xhr.open("GET", root.endpoint + (audioIdle ? "?wait=25" : ""))
+        xhr.send()
     }
 }

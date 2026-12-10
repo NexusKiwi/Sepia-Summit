@@ -15,26 +15,32 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
    `org.kde.ksysguard.sensors` `Sensor { sensorId; updateRateLimit }` (CPU per thread, GPU, memory, disk rates,
    network); `contents/code/sepia-hardware.py` (stdlib) does `info` (runtime detection: CPU model/threads, kernel,
    network adapter, system disk, mounted drives, GPU name) and `live` (top processes from /proc deltas, drive usage,
-   NVMe temps, GPU fan via nvidia-smi or amdgpu, weather straight from weather.json). Sensors every 500 ms, helper
-   every 1 s. `plasma/apply-hardware.sh` installs/places it and retires conky (files to backups/conky-*).
+   NVMe temps, weather straight from weather.json; no GPU fan since 2026-12-10: nvidia-smi cost ~50 ms CPU a second). Sensors
+   every 500 ms, helper every 1 s. Bars have no Behavior (a 400 ms glide on 500 ms updates redrew the monitor nonstop). `plasma/apply-hardware.sh` installs/places it and retires conky (files to backups/conky-*).
 3. **Live wallpaper** — a Plasma 6 wallpaper plugin (`plasma/wallpaper/com.nexuskiwi.sepiasummit`)
    that draws the wallpaper → full-width audio bars → the ridge cut-out, so the
    visualiser rises from the valley behind the mountains. A small local service
    (`plasma/sepia-cava-server.py`, run by `sepia-cava.service`) runs CAVA and serves
-   its levels on `127.0.0.1:37421`. The QML polls that address about 30 times a second.
+   its levels on `127.0.0.1:37421`. The QML polls it 10 times a second while sound plays (bars glide 100 ms, one
+   poll interval, and blend with their neighbours, binomial 1 4 6 4 1 ×1.15). After silence it sends `?wait=25`: the
+   server holds the request until a frame with sound arrives, so nothing polls while it's quiet. The glow layer only
+   exists while sound plays.
 4. **Weather + day/night** — `plasma/sepia-weather.py` (stdlib, Open-Meteo, run every 10 min by
    `sepia-weather.timer`) writes `~/.cache/sepia-summit/weather.json`. The hardware panel shows it under
    the date. It also writes `weather.qml` (a QtObject holding the same JSON) that the wallpaper
    loads with a Loader: the lock screen blocks **all** network access, even 127.0.0.1 (so the audio
    bars never move there), and XHR can't read files, but loading local QML works. The QML computes the sun's elevation itself from the cached
-   lat/lon (so DST/seasons need nothing), draws clouds/overcast inside the `_sky.png` mask (exact,
-   from the generator), and light/stars/fog/rain/snow above the ridges. The location lives only in
+   lat/lon (so DST/seasons need nothing), draws cloud banks/overcast inside the `_sky.png` mask (exact,
+   from the generator; loaded at half resolution), plus low banks in front of the far peaks (unmasked, under the
+   front cut-out), and light/stars/fog/rain/snow above the ridges. Banks (`bank1..6.png`, 4 shapes, flat-shaded)
+   fade in at golden-ratio-spread cover thresholds. Nothing moves on a timer: clouds, mist and trees are still (the
+   old `drift` timer is gone). The location lives only in
    `~/.config/sepia-summit/weather.json`, never in the repo (it's public).
 5. **Seasons** — season from the date and hemisphere (`yearPhase` 0 = midsummer, mid-Jan south /
    mid-Jul north). Snow = the wallpaper brightened through `_snow.png` (alpha = how early a spot gets
-   snow) with `maskThresholdMin = 1 - snowShown`. Trees (`contents/code/scene.js`, generated in world
+   snow) with `maskThresholdMin = 1 - snowShown`; the snow mask and its layer are only loaded while snow shows. Trees (`contents/code/scene.js`, generated in world
    units by make_wallpaper.py from the same ridge lines) are drawn from the `trees.png` sprite sheet,
-   cross-fading season columns and swaying with `drift`. Fireflies/leaves/pollen/spindrift are a
+   cross-fading season columns, leaning with the wind (no sway). Fireflies/leaves/pollen/spindrift are a
    second ParticleSystem; the moon is computed (low precision) and drawn on a Canvas.
 6. **Sun, eclipses, meteors** — the images have no sun (`make_wallpaper.py --painted-sun` restores the
    old one); the QML places `sun.png`/`sunglow.png` and the moon by azimuth/altitude (`skyX`/`skyY`:
@@ -120,6 +126,15 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
 - `pkill -f` with a pattern that also appears in your own shell command kills that shell (exit 144).
 - Never pause a ParticleSystem the moment its effect ends: `running: false` freezes particles in flight
   (rain hung in the air after a shower). Disable the emitters, keep running for the longest lifeSpan, then pause.
+- **Idle cost:** any running animation, at any rate, keeps the GPU out of its idle clock (2026-12-10: 45 W vs 27 W
+  idle). A 15 fps drift timer cost as much as 144 fps. Things that kept it busy: the drift timer; a Behavior whose
+  target crept every minute (yearPhase from the minute → the 30 s snowline fade restarted each minute; now whole
+  days); a glide as long as the update interval (hardware bars); an infinite pulse (the owner's personal backfill card dot,
+  now a 1 s Timer blink). Find the culprit with `QSG_RENDER_TIMING=1` (`systemctl --user set-environment`, restart plasmashell,
+  count `window 0x…` lines per window) and a 2 s plasmashell CPU time series (periodic bursts = a restarted fade).
+- `contents/ui/CoverWatch.qml` (loaded by a Loader, so the lock screen just lacks it) uses TaskManager to report a
+  fullscreen or ≥85 % window on this monitor; `screenCovered` pauses particles (`paused`, not `running: false`),
+  twinkle, meteors, lightning and the visualiser poll. Day/night (once a minute) and eclipses keep going.
 - Plasma style frames: lay the 9 pieces out edge to edge (Breeze-style, corners R, edges 32 long), use
   `hint-stretch-borders`, and draw the edge line as a *filled* band, not a stroke. Gaps between pieces,
   tiled translucent edges, or a stroke's half-width overhang all showed up as light seams in the dock.
@@ -149,7 +164,7 @@ plasma/sepia-weather.py       weather fetcher + `preview` (installed as ~/.local
 plasma/sepia-weather.{service,timer}  10-minute refresh
 tools/make_wallpaper.py       generator (numpy + Pillow). --seed, --split, --only, --masks-only (_sky/_snow
                               masks + scene.js; the images themselves stay bit-identical)
-tools/make_weather_assets.py  cloud/stratus/rain/snow/sun/sunglow/tree/leaf sprites → plasma/wallpaper/…/contents/images
+tools/make_weather_assets.py  cloud bank/stratus/rain/snow/sun/sunglow/tree/leaf sprites → plasma/wallpaper/…/contents/images
 tools/make_icons.py           cream line app icons → plasma/icons/sepia-summit (stdlib)
 tools/make_plasma_style.py    glass frames, tasks highlights, audio/network icons → plasma/theme/sepia-summit
                               and plasma/icons/sepia-summit/scalable/status (stdlib)

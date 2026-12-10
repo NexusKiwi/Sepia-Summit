@@ -21,26 +21,36 @@ A live mountain wallpaper with real weather, a sun and moon in their real positi
 ## Features
 
 - **Live sepia wallpaper.** A generated mountain range, sized for dual 1440p, dual 1080p, ultrawide (3440 and 2560) and single screens. Every size shows the same mountains, so the scene carries across two monitors.
-- **Real weather.** Clouds drift behind the peaks, and the sky greys over when it's overcast. Faint rain, snow, valley fog and storm glow follow the actual weather at your town. The data comes from [Open-Meteo](https://open-meteo.com) (free, no account).
+- **Real weather.** Soft cloud banks fade in as the sky clouds over, some behind the peaks and some low across the big one, and the sky greys over when it's overcast. Faint rain, snow, valley fog and storm glow follow the actual weather at your town. The data comes from [Open-Meteo](https://open-meteo.com) (free, no account).
 - **Day and night.** The sun crosses the sky where it really is and sets behind the ridges. The scene glows at sunrise and sunset, then goes dark and starry, with the moon in its real phase.
 - **Seasons.** The snowline creeps down the peaks in winter. The trees fill out in summer, turn in autumn, go bare and then blossom. Fireflies come out on warm nights, leaves blow past on windy autumn days, and snow streams off the peaks in a gale.
 - **Eclipses and meteor showers.** These are worked out for your town, so the sky darkens at totality and meteors streak away from the shower's radiant.
-- **A visualiser behind the mountains.** Audio bars rise from the valley behind the nearer ridges while anything plays. When nothing is playing it's just the wallpaper.
-- **A hardware stats panel** on frosted glass: a Plasma widget showing a clock, the weather, CPU (a bar per thread), GPU, RAM, drives, temperatures, network and top processes. It updates twice a second with smooth bars, finds your hardware by itself, and its section headings open System Monitor.
+- **A visualiser behind the mountains.** Smooth audio bars rise from the valley behind the nearer ridges while anything plays, blending into each other so the row flows as one shape. When nothing is playing it's just the wallpaper.
+- **A hardware stats panel** on frosted glass: a Plasma widget showing a clock, the weather, CPU (a bar per thread), GPU, RAM, drives, temperatures, network and top processes. It updates twice a second, finds your hardware by itself, and its section headings open System Monitor.
 - **A glass dock and app drawer.** The dock has cream line icons and tray buttons. The drawer sorts apps into Games, Apps and System, with search and power buttons.
 - **A matching theme**: Plasma style, colours, icons, Konsole profile and lock screen.
 
-It all draws natively. On the author's 8-core Ryzen the whole desktop (live wallpaper, panel and glass) uses about half of one CPU core, around 3% of the CPU.
+It all draws natively, and an idle desktop costs next to nothing. Clouds, mist and trees are still, so nothing redraws until something actually changes, and the GPU drops to its idle clock. The occasional animations (rain, snow, fireflies, stars, meteors, the visualiser) pause while a maximised window hides them. The day and night cycle keeps going, so it still shows through see-through windows.
+
+Measured on the author's Ryzen 7 5800X and RTX 3070 with two 1440p monitors (144 and 120 Hz), with the plasmashell process covering the wallpaper, panel and glass:
+
+| | idle desktop | music playing |
+|---|---|---|
+| GPU power | ~27 W (idle clock) | ~44 W |
+| plasmashell CPU | ~1% of one core | ~10% of one core |
+| graphics memory | ~460 MB | ~460 MB |
+
+The previous release used ~45 W and 28% of a core at idle.
 
 ## Gallery
 
 These are real captures at full 1440p, made with `sepia-weather preview` (see [Weather, day and night](#weather-day-and-night)). Click any picture for the full-size version.
 
 <table>
-<tr><td width="50%"><a href="docs/screenshots/cloudy.jpg"><img src="docs/screenshots/cloudy.jpg" alt="Cloud drifting behind the peaks"></a><br><sub>Cloud drifting behind the peaks</sub></td><td width="50%"><a href="docs/screenshots/rain.jpg"><img src="docs/screenshots/rain.jpg" alt="A rain shower, kept faint"></a><br><sub>A rain shower, kept faint</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/cloudy.jpg"><img src="docs/screenshots/cloudy.jpg" alt="Cloud banks behind the peaks, and a low one across the big peak"></a><br><sub>Cloud banks behind the peaks, and a low one across the big peak</sub></td><td width="50%"><a href="docs/screenshots/rain.jpg"><img src="docs/screenshots/rain.jpg" alt="A rain shower, kept faint"></a><br><sub>A rain shower, kept faint</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/snow.jpg"><img src="docs/screenshots/snow.jpg" alt="Winter: snow falling, snowline low on the peaks"></a><br><sub>Winter: falling snow, and the snowline low on the peaks</sub></td><td width="50%"><a href="docs/screenshots/fog.jpg"><img src="docs/screenshots/fog.jpg" alt="Valley fog"></a><br><sub>Valley fog</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/autumn.jpg"><img src="docs/screenshots/autumn.jpg" alt="Autumn: thinner, lighter trees"></a><br><sub>Autumn: thinner, lighter trees</sub></td><td width="50%"><a href="docs/screenshots/dusk.jpg"><img src="docs/screenshots/dusk.jpg" alt="Sunset glow"></a><br><sub>Sunset glow</sub></td></tr>
-<tr><td width="50%"><a href="docs/screenshots/night.jpg"><img src="docs/screenshots/night.jpg" alt="Night, with the moon in its real phase"></a><br><sub>Night, with the moon in its real phase</sub></td><td width="50%"><a href="docs/screenshots/meteor.jpg"><img src="docs/screenshots/meteor.jpg" alt="A meteor during a shower"></a><br><sub>A meteor during a shower (top left)</sub></td></tr>
+<tr><td width="50%"><a href="docs/screenshots/night.jpg"><img src="docs/screenshots/night.jpg" alt="Night, with the moon in its real phase"></a><br><sub>Night, with the moon in its real phase</sub></td><td width="50%"><a href="docs/screenshots/meteor.jpg"><img src="docs/screenshots/meteor.jpg" alt="A meteor during a shower"></a><br><sub>A meteor during a shower, under the moon</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/eclipse-partial.jpg"><img src="docs/screenshots/eclipse-partial.jpg" alt="Solar eclipse: the moon bites into the sun"></a><br><sub>Solar eclipse: the moon bites into the sun</sub></td><td width="50%"><a href="docs/screenshots/eclipse-total.jpg"><img src="docs/screenshots/eclipse-total.jpg" alt="Totality: dark sky, corona, stars"></a><br><sub>Totality: dark sky, corona and stars</sub></td></tr>
 <tr><td width="50%"><a href="docs/screenshots/visualiser.jpg"><img src="docs/screenshots/visualiser.jpg" alt="The visualiser rising from behind the ridges"></a><br><sub>The visualiser rising from behind the ridges</sub></td><td width="50%"><a href="docs/screenshots/drawer.jpg"><img src="docs/screenshots/drawer.jpg" alt="The glass dock with the app drawer open"></a><br><sub>The glass dock with the app drawer open</sub></td></tr>
 </table>
@@ -52,7 +62,7 @@ These are real captures at full 1440p, made with `sepia-weather preview` (see [W
 - **KDE Plasma 6.** It's developed and tested on Plasma 6.8 under Wayland, and should work on any recent Plasma 6. X11 sessions are less tested.
 - **Python 3** and **cava** (cava is optional, and only needed for the visualiser).
 - **Monitors:** made for two 1440p screens side by side. Dual 1080p, ultrawide and single screens are supported too.
-- **GPU:** the panel's GPU section reads Plasma's own sensors, so NVIDIA (with the proprietary driver) and AMD both work. The fan speed comes from `nvidia-smi` or the `amdgpu` driver.
+- **GPU:** the panel's GPU section reads Plasma's own sensors, so NVIDIA (with the proprietary driver) and AMD both work.
 
 ## Install
 
@@ -171,7 +181,7 @@ Play anything, from Spotify to YouTube to a game, and bars rise from behind the 
 
 <p align="center"><a href="docs/screenshots/visualiser.jpg"><img src="docs/screenshots/visualiser.jpg" width="640" alt="The visualiser rising from behind the ridges"></a></p>
 
-`sepia-cava.service` runs CAVA and serves the audio levels on `127.0.0.1` only. The wallpaper reads them about 30 times a second and draws the bars between the wallpaper and a cut-out of the nearer ridges.
+`sepia-cava.service` runs CAVA and serves the audio levels on `127.0.0.1` only. While something plays, the wallpaper reads them 10 times a second, glides the bars between readings and blends each bar with its neighbours. In silence it asks the service to answer only once sound starts, so nothing polls while it's quiet. The bars are drawn between the wallpaper and a cut-out of the nearer ridges.
 
 To adjust it, right-click the desktop → **Desktop and Wallpaper**, with **Sepia Summit (live)** selected:
 
@@ -286,7 +296,7 @@ If `cava` isn't found, install it (see [Install](#1-install-the-packages)) and r
 
 **No weather, or "weather unavailable".** Run `sepia-weather fetch` and check it prints no error. `systemctl --user list-timers sepia-weather.timer` should show a next run, and `~/.cache/sepia-summit/weather.qml` should exist and be recent.
 
-**The GPU section shows 0, or the fan shows `--`.** GPU load, temperature and memory come from Plasma's sensors, which cover NVIDIA (proprietary driver) and AMD. The fan speed needs `nvidia-smi` or the `amdgpu` driver; on other GPUs it shows `--`.
+**The GPU section shows 0.** GPU load, temperature and memory come from Plasma's sensors, which cover NVIDIA (proprietary driver) and AMD.
 
 **"qdbus not found".** The installer couldn't find Qt's `qdbus`, so it couldn't set the wallpaper or dock automatically. Install your distro's Qt 6 tools package (`qt6-qttools` on Fedora, `qt6-tools` on Arch, `qdbus-qt6` on Debian/Ubuntu) and run `./install.sh` again.
 
