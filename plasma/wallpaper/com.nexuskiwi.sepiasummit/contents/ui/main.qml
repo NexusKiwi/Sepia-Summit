@@ -12,7 +12,7 @@
 // something changes. Occasional animations (particles, stars, meteors, bars) stop while a window
 // fills the monitor (CoverWatch.qml).
 //   5. light: overcast dimming, dawn/dusk glow, night; then moon and stars (sky only), fog, rain/snow,
-//      lightning, and the seasonal particles (fireflies, autumn leaves, pollen, snow blowing off peaks)
+//      lightning, and the seasonal particles (fireflies, autumn leaves, snow blowing off peaks)
 // Audio levels come from sepia-cava-server on 127.0.0.1 (the lock screen blocks all network
 // access, so the bars only move on the desktop). The weather is loaded from the QML copy that
 // sepia-weather writes to ~/.cache, which works on the lock screen too. Day and night follow
@@ -125,8 +125,6 @@ WallpaperItem {
         * smooth(0.5, 0.9, night) * smooth(11, 14, temp) * (dry ? 1 : 0) * (wind < 25 ? 1 : 0)
     readonly property real leaves: !seasonsOn ? 0 : Math.min(1, seasonWeight(1) * 1.6) * smooth(10, 30, wind)
         * (wet || snowing ? 0.4 : 1) * (1 - 0.7 * night)
-    readonly property real pollen: !seasonsOn ? 0 : Math.min(1, seasonWeight(3) * 1.5) * (1 - night)
-        * (dry && wind < 20 ? 1 : 0)
     readonly property real blowSnow: seasonsOn && weatherOn ? smooth(22, 45, wind) * smooth(0.3, 0.5, snowShown) : 0
     readonly property real mist: !(weatherOn && wx) || foggy ? 0 : Math.max(smooth(82, 98, wx.humidity) * 0.7,
         elevation > -3 && elevation < 10 && temp < 13 ? 0.5 : 0)
@@ -873,13 +871,13 @@ WallpaperItem {
             }
         }
 
-        // seasonal life: fireflies on warm summer nights, autumn leaves in the wind, spring pollen,
+        // seasonal life: fireflies on warm summer nights, autumn leaves in the wind,
         // and snow blowing off the peaks. All faint and slow.
         ParticleSystem {
             id: life
             anchors.fill: parent
             // as above: let the last particles finish (longest life 9 s + 2 s variation) before pausing
-            readonly property bool wanted: root.fireflies > 0.05 || root.leaves > 0.05 || root.pollen > 0.05 || root.blowSnow > 0.05
+            readonly property bool wanted: root.fireflies > 0.05 || root.leaves > 0.05 || root.blowSnow > 0.05
             property bool draining: false
             onWantedChanged: if (!wanted) { draining = true; lifeDrain.restart() }
             Timer { id: lifeDrain; interval: 12000; onTriggered: life.draining = false }
@@ -925,24 +923,6 @@ WallpaperItem {
             }
             Gravity { groups: ["leaf"]; angle: 90; magnitude: 6 }
             Wander { groups: ["leaf"]; xVariance: 30; yVariance: 60; pace: 40 }
-
-            ImageParticle {
-                groups: ["pollen"]
-                source: "../images/snow.png"
-                color: "#fff3d4"
-                alpha: 0.3
-                entryEffect: ImageParticle.Fade
-            }
-            Emitter {
-                group: "pollen"
-                enabled: root.pollen > 0.05
-                y: root.height * 0.35; width: root.width; height: root.height * 0.6
-                emitRate: 3 * root.pollen * root.width / 2560
-                lifeSpan: 10000
-                size: 3; sizeVariation: 1
-                velocity: AngleDirection { angle: -90; angleVariation: 180; magnitude: 8 }
-            }
-            Wander { groups: ["pollen"]; xVariance: 25; yVariance: 25; pace: 15 }
 
             ImageParticle {
                 groups: ["spin"]
@@ -1037,6 +1017,7 @@ WallpaperItem {
         const xhr = new XMLHttpRequest()
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (!root) return                    // wallpaper destroyed (monitor unplugged) mid-request
             if (xhr.status !== 200) {
                 if (root.levels.length) root.levels = []
                 root.audioIdle = false

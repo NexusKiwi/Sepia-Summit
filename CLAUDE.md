@@ -40,7 +40,7 @@ owner's (NexusKiwi) PC and shared with friends. It has these parts:
    mid-Jul north). Snow = the wallpaper brightened through `_snow.png` (alpha = how early a spot gets
    snow) with `maskThresholdMin = 1 - snowShown`; the snow mask and its layer are only loaded while snow shows. Trees (`contents/code/scene.js`, generated in world
    units by make_wallpaper.py from the same ridge lines) are drawn from the `trees.png` sprite sheet,
-   cross-fading season columns, leaning with the wind (no sway). Fireflies/leaves/pollen/spindrift are a
+   cross-fading season columns, leaning with the wind (no sway). Fireflies/leaves/spindrift are a
    second ParticleSystem; the moon is computed (low precision) and drawn on a Canvas.
 6. **Sun, eclipses, meteors** — the images have no sun (`make_wallpaper.py --painted-sun` restores the
    old one); the QML places `sun.png`/`sunglow.png` and the moon by azimuth/altitude (`skyX`/`skyY`:
@@ -108,7 +108,7 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
   the masked-out area through (clouds showed over the peaks). Use threshold 0.5 for binary masks.
   Brightness alone is fine on a masked MultiEffect; contrast/saturation left dark smudges.
 - A Loader reloading a new URL that resolves Ready again doesn't emit statusChanged: use `onLoaded`.
-- Weather/season effects are tuned to be faint (see above). Spindrift, fireflies and pollen use big,
+- Weather/season effects are tuned to be faint (see above). Spindrift and fireflies use big,
   very low-alpha particles; small bright dots read as sparkles.
 - There is no `qml` runner on the host; test QML by installing and restarting plasmashell.
 - `console.log` from the wallpaper doesn't reach the journal; `console.warn` does.
@@ -117,6 +117,10 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
   then writing `ItemGeometries-WxH`/`ItemGeometriesHorizontal` in `[Containments][N]` with plasmashell stopped
   (apply-hardware.sh asks for a short height: Plasma grows it to the card's minimum height, never shrinks it).
   Positions snap to 16 px, so cards sit 4 px inside their applet to be 36 px from the screen edges.
+- Monitors powered off at night (DP = hotplug) can shove desktop cards: 2026-12-12 the right monitor woke 2.7 s
+  before the left, and Plasma moved the hardware card to 1312,32 and the media card to 2080,1008 (home: 2112,32 /
+  2112,1008). Not reproducible with `kscreen-doctor output.DP-n.disable/enable` (either monitor alone); Plasma
+  refuses to disable both. Fix positions with plasmashell stopped (see above).
 - In widget QML: Item has FINAL `left`/`right` properties (don't name aliases that); grouped access through an
   alias to an inline-component type fails; a centred Text wider than its ColumnLayout widens the whole column
   (fillWidth + elide); a trailing `Item { Layout.fillHeight: true }` still adds one `spacing`.
@@ -132,6 +136,8 @@ from a clean clone was tested on 2026-11-24, starting from the original desktop.
   days); a glide as long as the update interval (hardware bars); an infinite pulse (the owner's personal backfill card dot,
   now a 1 s Timer blink). Find the culprit with `QSG_RENDER_TIMING=1` (`systemctl --user set-environment`, restart plasmashell,
   count `window 0x…` lines per window) and a 2 s plasmashell CPU time series (periodic bursts = a restarted fade).
+- Spring pollen was removed 2026-12-12: an all-day particle system kept the GPU off its idle clock
+  (49 W vs 27 W, plasmashell ~37% of a core) for barely visible specks. Any always-on daytime effect costs the same.
 - `contents/ui/CoverWatch.qml` (loaded by a Loader, so the lock screen just lacks it) uses TaskManager to report a
   fullscreen or ≥85 % window on this monitor; `screenCovered` pauses particles (`paused`, not `running: false`),
   twinkle, meteors, lightning and the visualiser poll. Day/night (once a minute) and eclipses keep going.
